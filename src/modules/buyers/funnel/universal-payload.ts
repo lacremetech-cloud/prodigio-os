@@ -4,12 +4,9 @@ import {
   normalizePhone,
   normalizeText,
 } from "@/modules/mandates/funnel/normalize";
+import { textes, versionMention } from "./langue";
 import { BUYER_FUNNEL_KEY } from "./schema";
-import {
-  UNIVERSAL_CONSENT_NOTICE_VERSION,
-  UNIVERSAL_FUNNEL_VERSION,
-  universalBuyerAnswersSchema,
-} from "./universal";
+import { UNIVERSAL_FUNNEL_VERSION, universalBuyerAnswersSchema } from "./universal";
 
 /**
  * Payload du formulaire **universel** vers `submit_buyer_interest`. Pur et
@@ -90,17 +87,15 @@ export type UniversalSubmitResult =
 
 type Json = Record<string, unknown>;
 
-/**
- * Information de confidentialité — **courte et non bloquante**. Affichée sous
- * les champs, sans case à cocher : l'afficher informe, cela ne demande pas un
- * accord. Conservée telle quelle comme preuve de ce qui a été montré.
- */
-export const UNIVERSAL_PRIVACY_NOTICE =
-  "Vos coordonnées servent uniquement à répondre à votre demande et à vous " +
-  "transmettre la brochure. Elles ne sont pas cédées à des tiers.";
-
 export function buildUniversalPayload(request: UniversalSubmissionRequest): Json {
   const { answers, context, slug } = request;
+
+  /* LA PREUVE EST CE QUE LA PERSONNE A LU. Le texte conservé est celui de la
+     langue affichée, et sa version le dit (`…-fr`, `…-en`). Jusqu'au
+     29/11/2026, une demande remplie en anglais gardait le texte français :
+     la preuve attestait de ce que la personne n'avait pas lu. */
+  const mention = textes(request.langue).mentionConfidentialite;
+  const versionDeLaMention = versionMention(request.langue);
 
   const emailNormalized = normalizeEmail(answers.emailRaw);
   const phoneNormalized = normalizePhone(answers.phoneRaw, answers.phoneCountry);
@@ -156,8 +151,8 @@ export function buildUniversalPayload(request: UniversalSubmissionRequest): Json
     // n'est inventée.
     consent_requested: false,
     consent_given: null,
-    consent_notice_version: UNIVERSAL_CONSENT_NOTICE_VERSION,
-    consent_notice_text: UNIVERSAL_PRIVACY_NOTICE,
+    consent_notice_version: versionDeLaMention,
+    consent_notice_text: mention,
 
     utm_source: last?.utm_source ?? null,
     utm_medium: last?.utm_medium ?? null,
@@ -178,7 +173,7 @@ export function buildUniversalPayload(request: UniversalSubmissionRequest): Json
     // `non_demande`).
     consent_proof: {
       purpose: "reponse_demande_et_brochure",
-      notice_version: UNIVERSAL_CONSENT_NOTICE_VERSION,
+      notice_version: versionDeLaMention,
       notice_displayed: true,
       at: last?.at ?? context.submittedAt,
     },

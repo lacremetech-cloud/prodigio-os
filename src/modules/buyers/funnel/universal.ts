@@ -14,7 +14,32 @@ import { DEFAULT_PHONE_COUNTRY } from "@/modules/mandates/funnel/normalize";
  */
 
 export const UNIVERSAL_FUNNEL_VERSION = "universal-v1" as const;
-export const UNIVERSAL_CONSENT_NOTICE_VERSION = "buyer-universal-v1-2026-09" as const;
+
+/**
+ * Version de la mention d'information affichée sous les champs. Elle est
+ * conservée avec chaque demande, suffixée par la langue affichée
+ * (`versionMention`, dans `langue.ts`) : `buyer-universal-v2-2026-11-fr`.
+ * Changer le texte, c'est changer cette version : les demandes déjà reçues
+ * gardent la leur, preuve de ce qu'elles ont vu.
+ *
+ * v1 (septembre 2026) : « … Elles ne sont pas cédées à des tiers. », devenue
+ * inexacte avec l'envoi des conversions à Meta (docs/27).
+ * v2 (novembre 2026) : texte validé par Victor, juriste, le 29/11/2026.
+ */
+export const UNIVERSAL_CONSENT_NOTICE_VERSION = "buyer-universal-v2-2026-11" as const;
+
+/**
+ * La mention française. Courte et non bloquante : affichée sous les champs,
+ * sans case à cocher ; l'afficher informe, cela ne demande pas un accord.
+ * Elle dit ce qui se passe réellement : l'empreinte (hachage) des
+ * coordonnées et les données de connexion partent chez Meta, depuis le
+ * serveur (docs/27). L'anglaise est dans `langue.ts`.
+ */
+export const UNIVERSAL_PRIVACY_NOTICE =
+  "Vos coordonnées servent à répondre à votre demande et à vous envoyer la brochure. " +
+  "Pour mesurer et améliorer nos publicités, une empreinte de ces coordonnées et vos " +
+  "données de connexion (adresse IP, navigateur, clic publicitaire) sont transmises à " +
+  "Meta. Elles ne sont jamais vendues.";
 
 // --- Budget (miroir SQL) -----------------------------------------------------
 export const BUYER_BUDGET_CHOICES = [

@@ -2,10 +2,10 @@ import {
   BUDGET_CHOICE_LABELS,
   BUDGET_QUESTION,
   UNIVERSAL_CONSENT_NOTICE_VERSION,
+  UNIVERSAL_PRIVACY_NOTICE,
   UNIVERSAL_STEPS,
   type BuyerBudgetChoice,
 } from "./universal";
-import { UNIVERSAL_PRIVACY_NOTICE } from "./universal-payload";
 
 /**
  * LA LANGUE DU FORMULAIRE ACQUÉREUR.
@@ -179,9 +179,11 @@ const EN: TextesFormulaire = {
   email: "Email",
   telephone: "Phone",
 
+  // Validée avec la française par Victor, juriste, le 29/11/2026 (docs/27).
   mentionConfidentialite:
-    "Your details are used only to answer your enquiry and send you the brochure. " +
-    "They are never shared with third parties.",
+    "Your details are used to answer your enquiry and send you the brochure. " +
+    "To measure and improve our advertising, a hashed version of these details and your " +
+    "connection data (IP address, browser, ad click) are shared with Meta. They are never sold.",
 
   envoyer: "Request the brochure",
   envoiEnCours: "Sending…",

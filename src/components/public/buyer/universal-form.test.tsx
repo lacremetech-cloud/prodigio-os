@@ -133,10 +133,10 @@ describe("écran 2", () => {
     fireEvent.click(screen.getByLabelText("Non, je n'ai pas de projet"));
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
     await waitFor(() => screen.getByLabelText("Prénom"));
-    const notice = screen.getByText(/ne sont pas cédées à des tiers/i);
+    const notice = screen.getByText(/sont transmises à Meta/i);
     expect(notice).toBeTruthy();
     expect(notice.querySelector("input")).toBeNull();
-    expect((notice.textContent ?? "").length).toBeLessThan(220);
+    expect((notice.textContent ?? "").length).toBeLessThan(300);
   });
 
 
@@ -312,7 +312,7 @@ describe("version anglaise", () => {
     fireEvent.click(screen.getByLabelText("No, not at the moment"));
     fireEvent.click(screen.getByRole("button", { name: /continue/i }));
     await waitFor(() => screen.getByLabelText("First name"));
-    expect(document.body.textContent).toContain("never shared with third parties");
+    expect(document.body.textContent).toContain("are shared with Meta. They are never sold.");
   });
 
   it("sans paramètre, reste en français", () => {
