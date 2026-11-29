@@ -844,9 +844,10 @@ comme les critères des événements, des conversions et des audiences
 noms qui disent ce qu'ils sont ; l'envoi réel attend l'accord écrit de Meta,
 la mention du formulaire corrigée et validée (validée le 29/11/2026 ; reste à
 dire si elle doit nommer les paliers), et le feu vert explicite de Victor
-([05](05-OPEN-QUESTIONS.md), n° 46 et 52). « Qualifié », s'il part un jour
-chez Meta, reste une décision de l'équipe sur l'ensemble du dossier, jamais
-un seuil de budget sous un autre nom.
+([05](05-OPEN-QUESTIONS.md), n° 46 et 52). « Qualifié » part chez Meta
+depuis le 29/11/2026 (`LeadQualifie`, docs/27). Il reste une décision de
+l'équipe sur l'ensemble du dossier, jamais un seuil de budget sous un autre
+nom.
 
 ### 10.6 Recette locale
 

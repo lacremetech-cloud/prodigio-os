@@ -1,7 +1,8 @@
 # Conversions Meta (API de conversions)
 
-Trois conversions remontent vers Meta, émises **depuis le serveur**, au moment
-du fait métier :
+Trois conversions ordinaires remontent vers Meta, émises **depuis le
+serveur**, au moment du fait métier ; les signaux de l'étape 4 s'y ajoutent
+(section suivante) :
 
 | Ce qu'on suit            | Événement Meta         | Déclencheur réel                               |
 | ------------------------ | ---------------------- | ---------------------------------------------- |
@@ -24,12 +25,22 @@ la base a écrit (l'étape avant et après, la visite réellement inscrite), pas
 seul choix fait à l'écran. Sans bien précis (« Général »), la conversion se
 rattache à la demande la plus récente de la personne.
 
-## Les nouveaux signaux de l'étape 4 — EN ESSAI
+## Les nouveaux signaux de l'étape 4
 
-Décidés par Victor le 28/11/2026 (noms validés le même jour). **En essai,
-rien ne part chez Meta** : le journal note ce qui serait parti (`simulee`), ou
-pourquoi cela ne partirait pas (`hors_production`, `sans_correspondance`,
-`deja_envoyee`).
+Décidés par Victor le 28/11/2026 (noms validés le même jour), construits en
+essai. **En essai, rien ne part chez Meta** : le journal note ce qui serait
+parti (`simulee`), ou pourquoi cela ne partirait pas (`hors_production`,
+`sans_correspondance`, `deja_envoyee`).
+
+**État en production :**
+
+- `LeadQualifie`, `Contact` et `SubmitApplication` : **envoi réel depuis le
+  29/11/2026 à 13 h 17** (`META_CAPI_SIGNAUX=envoi`, en Production seulement).
+  Victor l'a décidé le même jour à 13 h 00 (« le texte validé suffit »). À sa
+  demande, la session de l'iMac a posé la variable et redéployé la production
+  du même code.
+- Paliers de budget : **toujours en essai** (`META_CAPI_PALIERS` n'est pas
+  posé), jusqu'aux trois conditions de la section suivante.
 
 | Ce qu'on suit | Événement | Déclencheur réel | Identifiant | Interrupteur |
 | --- | --- | --- | --- | --- |
@@ -53,6 +64,12 @@ pourquoi cela ne partirait pas (`hors_production`, `sans_correspondance`,
   conditions** de la section suivante. Pour tous les signaux, la mention du
   formulaire vient d'abord : corrigée et validée le 29/11/2026 (dernière
   section).
+- **Un interrupteur ne vaut qu'après un redéploiement**, et la Skew Protection
+  (1 jour, dernière section) sert encore l'ancien déploiement aux onglets
+  ouverts avant. Un onglet du CRM ouvert avant le changement écrit donc
+  `simulee` sans rien envoyer, et rien ne relance ensuite ces signaux. Après
+  chaque changement d'interrupteur, faire recharger la page du CRM à
+  l'équipe.
 
 ## Pourquoi côté serveur
 
@@ -191,8 +208,10 @@ l'administrateur, en deux gestes :
    vérifie d'abord qu'elle n'est pas déjà partie. Sans bien précis, la demande
    la plus récente de la personne au moment du fait. Tout s'écrit au journal.
 
-Seules `CompleteRegistration` et `Schedule` se rattrapent : aucun des nouveaux
-signaux (en essai), et les `Lead` manquants sont plus anciens que 7 jours.
+Seules `CompleteRegistration` et `Schedule` se rattrapent, et les `Lead`
+manquants sont plus anciens que 7 jours. Les trois signaux du CRM ne partent
+que des gestes faits depuis leur passage à l'envoi (29/11/2026, 13 h 17) ;
+les paliers ne partent pas tant qu'ils sont en essai.
 
 **Fait le 29/11/2026**, en production, sur le feu vert de Victor : l'aperçu
 suivant ne montrait plus rien à rattraper.

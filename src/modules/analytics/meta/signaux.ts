@@ -34,6 +34,10 @@ import { contexteDeLaManifestation, dejaEnvoyee, donneesDuBien, tracer } from ".
  * est), et le bien, comme les autres conversions. « Qualifié » ne porte ni
  * montant ni réponse de budget : c'est une décision de l'équipe sur tout le
  * dossier.
+ *
+ * L'état réel des interrupteurs en production est tenu dans docs/27, pas ici.
+ * Au 29/11/2026 : les trois signaux du CRM partent (`META_CAPI_SIGNAUX=envoi`),
+ * les paliers restent en essai.
  */
 
 export const PALIERS = [
