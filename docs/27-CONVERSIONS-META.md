@@ -293,6 +293,24 @@ gardait le texte français et la version `buyer-universal-v1-2026-09`, sans
 langue : pour ces demandes, la preuve ne dit pas dans quelle langue la mention
 a été lue.
 
+**Un onglet resté ouvert pendant une mise en ligne.** Le texte et sa version
+sont posés par le serveur (`buildUniversalPayload`), pas par le navigateur :
+un onglet ouvert avant un changement de mention, qui envoie sa demande après,
+pourrait faire enregistrer un texte que la personne n'a pas lu. La
+**Skew Protection** de Vercel règle ce cas : elle est active sur le projet,
+avec une durée maximale de 12 heures (constaté dans Vercel le 29/11/2026 à
+12 h 17, sans aucun événement de modification au journal d'activité du
+projet). Pendant ces 12 heures, l'onglet ancien envoie sa demande à son propre
+déploiement, qui enregistre le texte qu'il affichait. Au-delà, il parle au
+déploiement du moment. Si l'identifiant de l'action n'a pas changé (clé de
+construction gardée 14 jours dans le cache de construction, ou fixée par
+`NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`), la demande est acceptée et la preuve
+dit le nouveau texte. Sinon, elle est refusée (erreur serveur à l'écran) et la
+personne recharge la page. À chaque changement de mention : vérifier que la
+protection est toujours active. Une preuve indépendante du déploiement, où le
+formulaire enverrait la version affichée, n'a pas été retenue le 29/11/2026 :
+la protection suffit.
+
 **Restent ouverts** (questions de la fiche que le texte ne règle pas) :
 
 - les personnes inscrites sous la v1 : leurs conversions suivantes (entrée en
