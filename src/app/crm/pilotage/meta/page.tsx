@@ -10,6 +10,7 @@ import { Chip } from "@/components/crm/ui";
 import { AccesReserve, ErreurLecture, NonInstalle } from "@/components/crm/pilotage/vues";
 import { OngletsPilotage } from "@/components/crm/pilotage/onglets";
 import { BoutonLireMaintenant, ExceptionCampagne, FormulaireRegle, RetirerRegle } from "@/components/crm/pilotage/meta";
+import { RattrapageConversions } from "@/components/crm/pilotage/rattrapage";
 
 export const metadata: Metadata = { title: "Pilotage — Meta Ads" };
 /** « Lire Meta maintenant » peut durer : la première lecture remonte tout l'historique. */
@@ -313,6 +314,10 @@ export default async function PilotageMetaPage() {
             </ul>
           </details>
         ) : null}
+      </Section>
+
+      <Section id="rattrapage" titre="Rattrapage des conversions (7 derniers jours)">
+        <RattrapageConversions />
       </Section>
     </div>
   );

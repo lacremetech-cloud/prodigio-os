@@ -19,7 +19,7 @@ import { envoyerConversionMeta, type MetaIdentity, type MetaSendOutcome } from "
  */
 
 /** Un seul jour de granularité : rejouer le même fait le même jour ne compte qu'une fois. */
-function jour(date: Date): string {
+export function jour(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
@@ -236,6 +236,8 @@ export async function manifestationLaPlusRecente(
 export async function conversionInscriptionTerminee(
   supabase: SupabaseClient,
   interestId: string,
+  /** Le moment du fait ; maintenant par défaut. Le rattrapage passe l'heure réelle. */
+  at: Date = new Date(),
 ): Promise<MetaSendOutcome> {
   const eventId = `qualifie-${interestId}`;
   if (await dejaEnvoyee(supabase, eventId)) {
@@ -255,6 +257,7 @@ export async function conversionInscriptionTerminee(
     // sur deux biens produit deux conversions, une par campagne, ce qui est
     // bien ce qui s'est passé.
     eventId,
+    eventTime: at,
     eventSourceUrl: contexte.sourceUrl,
     identity: contexte.identity,
     customData: contexte.customData,

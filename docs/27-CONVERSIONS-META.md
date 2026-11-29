@@ -154,6 +154,32 @@ semaine par semaine, les faits du CRM (demandes, entrées en discussion,
 entrées en visite et visites inscrites) en face du journal. Recette locale :
 `scripts/conversions-meta.sql`.
 
+## Le rattrapage des 7 derniers jours
+
+Jusqu'au 28/11/2026, le panneau « Enregistrer et suivant » n'envoyait rien :
+des entrées « en discussion » et « visite planifiée » n'ont jamais été
+signalées. Meta n'accepte un événement que s'il a moins de 7 jours ; au-delà,
+c'est perdu.
+
+**Pilotage pub → Meta Ads → « Rattrapage des conversions »**, réservé à
+l'administrateur, en deux gestes :
+
+1. **« Voir ce qui partirait »** : n'envoie rien. La liste des faits du CRM de
+   la fenêtre (7 jours moins une heure de marge) — entrées en discussion et en
+   visite planifiée lues au journal d'audit, visites inscrites à l'agenda —
+   qui n'ont pas de ligne `envoyee` au journal des envois. Le type, la date et
+   le bien ; aucune donnée personnelle.
+2. **L'envoi**, seulement après la case « Victor a donné son feu vert » : le
+   serveur recalcule la liste, et n'envoie rien si elle a changé depuis
+   l'aperçu. Chaque conversion part avec **l'heure réelle du fait** et le
+   **même identifiant qu'à l'ordinaire** (`qualifie-<demande>`,
+   `visite-<demande>-<jour du fait>`) : Meta dédoublonne, et le serveur
+   vérifie d'abord qu'elle n'est pas déjà partie. Sans bien précis, la demande
+   la plus récente de la personne au moment du fait. Tout s'écrit au journal.
+
+Seules `CompleteRegistration` et `Schedule` se rattrapent : aucun des nouveaux
+signaux (en essai), et les `Lead` manquants sont plus anciens que 7 jours.
+
 ## Une mesure ne casse jamais le métier
 
 Aucun appel n'est bloquant : tout part après la réponse, et les erreurs sont
