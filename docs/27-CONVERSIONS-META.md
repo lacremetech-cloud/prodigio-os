@@ -300,8 +300,11 @@ pourrait faire enregistrer un texte que la personne n'a pas lu. La
 **Skew Protection** de Vercel règle ce cas. Elle était déjà active sur le
 projet, avec une durée maximale de 12 heures (constaté dans Vercel le
 29/11/2026 à 12 h 17, sans aucun événement de modification au journal
-d'activité du projet) ; Victor a porté cette durée à **30 jours** le même
-jour. Pendant cette durée, l'onglet ancien envoie sa demande à son propre
+d'activité du projet). Victor l'a fixée à **1 jour** le même jour, à
+12 h 24, après quatre minutes à 30 jours : avec 30 jours, un onglet du CRM
+laissé ouvert aurait gardé l'ancien code, donc sans les réparations, jusqu'à
+son rechargement. La durée se compte depuis la création de chaque
+déploiement. Pendant ce jour, l'onglet ancien envoie sa demande à son propre
 déploiement, qui enregistre le texte qu'il affichait. Au-delà, il parle au
 déploiement du moment. Si l'identifiant de l'action n'a pas changé (clé de
 construction gardée 14 jours dans le cache de construction, ou fixée par

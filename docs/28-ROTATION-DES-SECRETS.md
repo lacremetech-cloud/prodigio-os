@@ -18,19 +18,20 @@ tourné la clé, et c'est encore l'ancienne qui ouvre. Après chaque rotation,
 redéployer, puis vérifier `GET /api/health` — il annonce quelles intégrations
 sont configurées, sans jamais révéler une valeur.
 
-**Les anciens déploiements restent joignables pendant 30 jours.** La Skew
-Protection de Vercel est active sur le projet, avec une durée maximale portée
-à 30 jours le 29/11/2026 (docs/27). Elle envoie une requête qui porte
-l'identifiant d'un ancien déploiement vers ce déploiement-là, avec son ancien
-code et ses anciennes valeurs. Cela vaut pour un onglet resté ouvert, mais
-aussi pour quiconque envoie cet identifiant exprès. Deux conséquences :
+**Les anciens déploiements restent joignables un jour.** La Skew Protection
+de Vercel est active sur le projet, avec une durée maximale d'un jour depuis
+le 29/11/2026 (docs/27), comptée depuis la création de chaque déploiement.
+Elle envoie une requête qui porte l'identifiant d'un ancien déploiement vers
+ce déploiement-là, avec son ancien code et ses anciennes valeurs. Cela vaut
+pour un onglet resté ouvert, mais aussi pour quiconque envoie cet identifiant
+exprès. Deux conséquences :
 
 - une rotation n'est complète que si l'ancienne valeur est **révoquée chez le
   fournisseur**. Remplacer la valeur dans Vercel et redéployer ne suffit pas :
-  les anciens déploiements la gardent ;
+  les anciens déploiements la gardent encore un jour ;
 - après un **correctif de sécurité dans le code**, couper les déploiements
   plus anciens avec le seuil de la Skew Protection, dans les réglages du
-  projet Vercel. Sinon, l'ancienne version reste utilisable jusqu'à 30 jours.
+  projet Vercel. Sinon, l'ancienne version reste utilisable jusqu'à un jour.
 
 ## À renouveler
 
