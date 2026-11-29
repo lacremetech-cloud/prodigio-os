@@ -13,8 +13,9 @@ import { jour } from "./conversions";
  * l'identifiant d'événement qu'ils auraient porté (le même qu'à l'ordinaire :
  * Meta dédoublonne, rien ne compte deux fois), moins ceux qui sont déjà
  * partis. L'envoi lui-même est un geste séparé, sur le feu vert de Victor.
- * Seules les deux conversions d'origine sont rattrapées — aucun des nouveaux
- * signaux, qui sont en essai.
+ * Seules les deux conversions d'origine sont rattrapées. Les nouveaux signaux
+ * ne partent que des gestes faits depuis leur passage à l'envoi (pour les trois
+ * signaux du CRM, le 29/11/2026) ; les paliers restent en essai (docs/27).
  */
 
 /** 7 jours moins une heure de marge : un événement envoyé à la limite serait refusé. */

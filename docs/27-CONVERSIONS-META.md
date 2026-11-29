@@ -37,8 +37,9 @@ parti (`simulee`), ou pourquoi cela ne partirait pas (`hors_production`,
 - `LeadQualifie`, `Contact` et `SubmitApplication` : **envoi réel depuis le
   29/11/2026 à 13 h 17** (`META_CAPI_SIGNAUX=envoi`, en Production seulement).
   Victor l'a décidé le même jour à 13 h 00 (« le texte validé suffit »). À sa
-  demande, la session de l'iMac a posé la variable et redéployé la production
-  du même code.
+  demande, la session de l'iMac a posé la variable et lancé le redéploiement
+  de la production, du même code ; Victor a fait lui-même la vérification
+  d'identité demandée par Vercel.
 - Paliers de budget : **toujours en essai** (`META_CAPI_PALIERS` n'est pas
   posé), jusqu'aux trois conditions de la section suivante.
 
