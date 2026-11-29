@@ -88,7 +88,13 @@ projet, ni financement. Le formulaire est court par décision, pas par oubli.
 ### Écran 2 — la prise de contact
 
 Quatre champs, et rien d'autre : **Prénom, Nom, E-mail, Téléphone**. Plus une
-information de confidentialité **courte**, affichée sous les champs.
+information de confidentialité **courte**, affichée sous les champs. Depuis la
+version `buyer-universal-v2-2026-11`, validée par Victor, juriste, le
+29/11/2026, elle dit que l'empreinte des coordonnées et les données de
+connexion sont transmises à Meta pour mesurer et améliorer les publicités, et
+que les coordonnées ne sont jamais vendues (texte exact : docs/27). Chaque
+demande conserve le texte affiché dans sa langue, avec sa version suffixée
+(`-fr`, `-en`).
 
 **Aucune case. Ni obligatoire, ni précochée, ni facultative.** Cette première
 version ne recueille **aucun consentement marketing**, et n'en fabrique donc

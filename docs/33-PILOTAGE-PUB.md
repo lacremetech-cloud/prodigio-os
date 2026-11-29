@@ -840,10 +840,11 @@ Les conditions des Outils Meta Business (section 1.h) visent les données
 fondées, même indirectement, sur une information financière, et les noms
 comme les critères des événements, des conversions et des audiences
 (docs/27). Cette section n'envoie rien. Les paliers que Victor a choisis le
-28/11/2026 se construiront à l'étape 4, en simulation, sous des noms qui
-disent ce qu'ils sont ; l'envoi réel attend l'accord écrit de Meta, la
-mention du formulaire corrigée et validée, et le feu vert explicite de
-Victor ([05](05-OPEN-QUESTIONS.md), n° 46). « Qualifié », s'il part un jour
+28/11/2026 sont construits en essai depuis le 29/11/2026 (étape 4), sous des
+noms qui disent ce qu'ils sont ; l'envoi réel attend l'accord écrit de Meta,
+la mention du formulaire corrigée et validée (validée le 29/11/2026 ; reste à
+dire si elle doit nommer les paliers), et le feu vert explicite de Victor
+([05](05-OPEN-QUESTIONS.md), n° 46 et 52). « Qualifié », s'il part un jour
 chez Meta, reste une décision de l'équipe sur l'ensemble du dossier, jamais
 un seuil de budget sous un autre nom.
 

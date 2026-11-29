@@ -11,9 +11,9 @@ import {
   BUDGET_CHOICE_LABELS,
   BUDGET_QUESTION,
   BUYER_BUDGET_CHOICES,
+  UNIVERSAL_PRIVACY_NOTICE,
   UNIVERSAL_STEPS,
 } from "./universal";
-import { UNIVERSAL_PRIVACY_NOTICE } from "./universal-payload";
 
 describe("lecture du paramètre de langue", () => {
   it("reconnaît les deux langues servies", () => {
@@ -127,5 +127,34 @@ describe("toutes les langues", () => {
     expect(versionMention("fr")).toMatch(/-fr$/);
     expect(versionMention("en")).toMatch(/-en$/);
     expect(versionMention("fr")).not.toBe(versionMention("en"));
+  });
+
+  it("disent, dans chaque langue, que l'empreinte des coordonnées part chez Meta", () => {
+    // La mention v1 annonçait « pas cédées à des tiers » alors que les
+    // conversions partaient chez Meta. Le texte validé le 29/11/2026 le dit.
+    const fr = textes("fr").mentionConfidentialite;
+    const en = textes("en").mentionConfidentialite;
+    expect(fr).toContain("empreinte de ces coordonnées");
+    expect(fr).toContain("transmises à Meta");
+    expect(fr).toContain("Elles ne sont jamais vendues.");
+    expect(en).toContain("hashed version of these details");
+    expect(en).toContain("shared with Meta");
+    expect(en).toContain("They are never sold.");
+    for (const texte of [fr, en]) {
+      expect(texte).not.toMatch(/cédées à des tiers|third parties/);
+    }
+  });
+
+  it("gardent mot pour mot les textes validés le 29/11/2026", () => {
+    // Textes validés par Victor, juriste. En changer un mot, c'est montrer un
+    // texte non validé : il faut une nouvelle validation, une nouvelle
+    // version (`UNIVERSAL_CONSENT_NOTICE_VERSION`) et la mise à jour de ce test.
+    expect(versionMention("fr")).toBe("buyer-universal-v2-2026-11-fr");
+    expect(textes("fr").mentionConfidentialite).toBe(
+      "Vos coordonnées servent à répondre à votre demande et à vous envoyer la brochure. Pour mesurer et améliorer nos publicités, une empreinte de ces coordonnées et vos données de connexion (adresse IP, navigateur, clic publicitaire) sont transmises à Meta. Elles ne sont jamais vendues.",
+    );
+    expect(textes("en").mentionConfidentialite).toBe(
+      "Your details are used to answer your enquiry and send you the brochure. To measure and improve our advertising, a hashed version of these details and your connection data (IP address, browser, ad click) are shared with Meta. They are never sold.",
+    );
   });
 });

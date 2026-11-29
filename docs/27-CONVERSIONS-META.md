@@ -51,7 +51,8 @@ pourquoi cela ne partirait pas (`hors_production`, `sans_correspondance`,
   l'essai. `/api/health` dit l'état des deux (`signaux_meta` : « essai » ou
   « envoi »). `META_CAPI_PALIERS=envoi` n'est posé **qu'aux trois
   conditions** de la section suivante. Pour tous les signaux, la mention du
-  formulaire doit d'abord être corrigée et validée (dernière section).
+  formulaire vient d'abord : corrigée et validée le 29/11/2026 (dernière
+  section).
 
 ## Pourquoi côté serveur
 
@@ -105,10 +106,17 @@ disposions** : il relie la conversion à la publicité exacte, des semaines plus
 tard, sans dépendre d'aucun cookie. Il est conservé avec la demande, et relu
 pour les conversions ultérieures.
 
-L'IP et le user-agent ne partent que pour `Lead` : c'est le seul moment où le
-navigateur est celui du prospect. Pour les deux autres, le navigateur présent
-est celui du commercial — l'envoyer dégraderait la correspondance au lieu de
-l'améliorer.
+L'IP et le user-agent ne partent qu'au dépôt du formulaire (`Lead`, et les
+paliers de budget le jour où ils partiront) : c'est le seul moment où le
+navigateur est celui du prospect. Pour les conversions du CRM, le navigateur
+présent est celui du commercial — l'envoyer dégraderait la correspondance au
+lieu de l'améliorer.
+
+La visite d'une page de bien part aussi du serveur (`PageView`,
+`/api/mesure/visite`), appelée par une balise de la vitrine : l'IP, le
+navigateur, l'adresse de la page et le `fbclid` quand la visite vient d'une
+publicité ; aucune coordonnée, le visiteur n'en a donné aucune. Elle n'est
+pas notée au journal des envois.
 
 ## Dédoublonnage
 
@@ -186,6 +194,9 @@ l'administrateur, en deux gestes :
 Seules `CompleteRegistration` et `Schedule` se rattrapent : aucun des nouveaux
 signaux (en essai), et les `Lead` manquants sont plus anciens que 7 jours.
 
+**Fait le 29/11/2026**, en production, sur le feu vert de Victor : l'aperçu
+suivant ne montrait plus rien à rattraper.
+
 ## Une mesure ne casse jamais le métier
 
 Aucun appel n'est bloquant : tout part après la réponse, et les erreurs sont
@@ -221,7 +232,8 @@ D'où trois règles, pour l'étape 4 et après :
   **écrit** de Meta entre les mains de Victor (un accord oral ne protège pas
   le compte si le contrôle automatique bloque la conversion ou si un examen
   vient plus tard), la mention du formulaire corrigée et validée par un
-  juriste (ci-dessous), puis son feu vert explicite pour le premier envoi
+  juriste (validée le 29/11/2026 ; reste à dire si elle doit nommer les
+  paliers, ci-dessous), puis son feu vert explicite pour le premier envoi
   (docs/05, n° 46). Validé par Victor le 28/11/2026, avec les noms
   `LeadBudgetAuMoins500k`, `LeadBudgetAuMoins1M`, `LeadBudgetAuMoins2M` et
   `LeadBudgetAuMoins3M` ; construits en essai (interrupteur
@@ -242,11 +254,53 @@ D'où trois règles, pour l'étape 4 et après :
 Aujourd'hui, rien de budgétaire ne part : le budget déclaré se lit dans
 Prodigio OS, pub par pub (docs/33 § 10).
 
-## Point à trancher — l'information affichée au prospect
+## L'information affichée au prospect
 
-Le formulaire annonce aujourd'hui : « Vos coordonnées […] ne sont pas cédées à
-des tiers. » Transmettre une empreinte de l'e-mail à Meta pour mesurer les
-campagnes est une communication à un tiers, même hachée. La phrase doit être
-reprise pour rester exacte. Elle est datée (`UNIVERSAL_CONSENT_NOTICE_VERSION`)
-et conservée comme preuve de ce qui a été montré : la modifier suppose de
-monter cette version.
+Une phrase sous les champs du formulaire universel, sans case à cocher
+(docs/25).
+
+**v1 (septembre 2026), devenue inexacte** : « Vos coordonnées servent
+uniquement à répondre à votre demande et à vous transmettre la brochure. Elles
+ne sont pas cédées à des tiers. » Transmettre une empreinte de l'e-mail à Meta
+pour mesurer les campagnes est une communication à un tiers, même hachée.
+
+**v2, validée par Victor, juriste, le 29/11/2026**, telle que proposée : une
+phrase courte, au même endroit, sans case à cocher. Elle a été validée sur une
+fiche du même jour, qui décrit ce qui part chez Meta champ par champ, les
+autres services qui reçoivent les coordonnées et les questions ouvertes
+ci-dessous.
+
+> Vos coordonnées servent à répondre à votre demande et à vous envoyer la
+> brochure. Pour mesurer et améliorer nos publicités, une empreinte de ces
+> coordonnées et vos données de connexion (adresse IP, navigateur, clic
+> publicitaire) sont transmises à Meta. Elles ne sont jamais vendues.
+
+> Your details are used to answer your enquiry and send you the brochure. To
+> measure and improve our advertising, a hashed version of these details and
+> your connection data (IP address, browser, ad click) are shared with Meta.
+> They are never sold.
+
+« Elles ne sont jamais vendues » est un engagement de Prodigio, confirmé par
+Victor le même jour. Le texte français vit dans `universal.ts`
+(`UNIVERSAL_PRIVACY_NOTICE`), l'anglais dans `langue.ts` ; un test les garde
+mot pour mot : en changer un mot demande une nouvelle validation et une
+nouvelle version (`UNIVERSAL_CONSENT_NOTICE_VERSION`).
+
+**La preuve suit la langue affichée.** Chaque demande conserve le texte montré
+et sa version, suffixée par la langue : `buyer-universal-v2-2026-11-fr` ou
+`buyer-universal-v2-2026-11-en`. Jusque-là, une demande remplie en anglais
+gardait le texte français et la version `buyer-universal-v1-2026-09`, sans
+langue : pour ces demandes, la preuve ne dit pas dans quelle langue la mention
+a été lue.
+
+**Restent ouverts** (questions de la fiche que le texte ne règle pas) :
+
+- les personnes inscrites sous la v1 : leurs conversions suivantes (entrée en
+  discussion, visite programmée) partent ;
+- les paliers de budget : la mention doit-elle dire que la tranche déclarée
+  part chez Meta ? À trancher avant `META_CAPI_PALIERS=envoi` (docs/05,
+  n° 46) ;
+- la vitrine, qui signale chaque visite à Meta (`PageView`) : quelle
+  information y afficher ;
+- le responsable du traitement (docs/05, n° 15), que la mention courte ne
+  nomme pas.

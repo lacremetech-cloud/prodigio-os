@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { textes, versionMention } from "./langue";
 import { buildUniversalPayload, universalSubmissionRequestSchema } from "./universal-payload";
-import { UNIVERSAL_FUNNEL_VERSION } from "./universal";
+import { UNIVERSAL_FUNNEL_VERSION, UNIVERSAL_PRIVACY_NOTICE } from "./universal";
 
 const BASE = {
   slug: "villa-jean-jaures",
@@ -103,9 +104,27 @@ describe("buildUniversalPayload", () => {
 
   it("garde la trace de la notice affichée", () => {
     const payload = build();
-    expect(payload.consent_notice_version).toBeTruthy();
-    expect(String(payload.consent_notice_text)).toContain("brochure");
+    expect(payload.consent_notice_version).toBe(versionMention("fr"));
+    expect(payload.consent_notice_text).toBe(UNIVERSAL_PRIVACY_NOTICE);
     // Courte : une information, pas un pavé juridique.
-    expect(String(payload.consent_notice_text).length).toBeLessThan(220);
+    expect(String(payload.consent_notice_text).length).toBeLessThan(300);
+    // La version conservée tient dans la colonne (60 caractères).
+    expect(String(payload.consent_notice_version).length).toBeLessThanOrEqual(60);
+  });
+
+  it("une demande remplie en anglais garde le texte ANGLAIS, avec sa version", () => {
+    // Jusqu'au 29/11/2026, la preuve d'une demande anglaise était le texte
+    // français : elle attestait de ce que la personne n'avait pas lu.
+    const payload = build({ langue: "en" });
+    expect(payload.consent_notice_text).toBe(textes("en").mentionConfidentialite);
+    expect(payload.consent_notice_version).toBe(versionMention("en"));
+    expect((payload.consent_proof as Record<string, unknown>).notice_version).toBe(versionMention("en"));
+  });
+
+  it("une demande sans langue reste une demande française", () => {
+    // Les navigateurs déjà chargés n'envoient pas le champ : `default("fr")`.
+    const payload = build();
+    expect(payload.consent_notice_version).toMatch(/-fr$/);
+    expect((payload.consent_proof as Record<string, unknown>).notice_version).toBe(payload.consent_notice_version);
   });
 });
