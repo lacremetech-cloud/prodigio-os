@@ -8,6 +8,7 @@ import {
   type ResultatEnvoi,
 } from "@/modules/analytics/meta/rattrapage-actions";
 import { formatDateTime } from "@/modules/crm/format";
+import { safeAction } from "@/modules/crm/safe-action";
 
 /**
  * Le rattrapage des conversions des 7 derniers jours, en deux gestes :
@@ -42,12 +43,15 @@ export function RattrapageConversions() {
   function voir() {
     setEnvoi(null);
     setFeuVert(false);
-    start(async () => setApercu(await apercuRattrapageAction()));
+    // Une panne imprévue devient un échec lisible, jamais une exception à l'écran.
+    start(async () => setApercu((await safeAction(() => apercuRattrapageAction())) as ResultatApercu));
   }
 
   function envoyer() {
     start(async () => {
-      const res = await lancerRattrapageAction({ confirmation: feuVert, nombre: candidats.length });
+      const res = (await safeAction(() =>
+        lancerRattrapageAction({ confirmation: feuVert, nombre: candidats.length }),
+      )) as ResultatEnvoi;
       setEnvoi(res);
       if (res.ok) setApercu(null);
     });
