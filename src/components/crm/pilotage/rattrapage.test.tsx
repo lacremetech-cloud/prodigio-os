@@ -53,6 +53,14 @@ describe("le rattrapage des conversions", () => {
     expect(screen.getByRole("status").textContent).toMatch(/1 conversion envoyée\. 1 déjà parties\./);
   });
 
+  it("une seule conversion : « cette conversion », au singulier", async () => {
+    apercu.mockResolvedValue({ ok: true, candidats: [CANDIDATS[0]] });
+    render(<RattrapageConversions />);
+    fireEvent.click(screen.getByRole("button", { name: /voir ce qui partirait/i }));
+    expect(await screen.findByRole("button", { name: "Envoyer cette conversion à Meta" })).toBeTruthy();
+    expect(screen.getByLabelText(/feu vert pour envoyer cette conversion à Meta/)).toBeTruthy();
+  });
+
   it("rien à rattraper : on le dit", async () => {
     apercu.mockResolvedValue({ ok: true, candidats: [] });
     render(<RattrapageConversions />);

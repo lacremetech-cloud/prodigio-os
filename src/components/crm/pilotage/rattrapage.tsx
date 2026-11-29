@@ -96,8 +96,8 @@ export function RattrapageConversions() {
                 checked={feuVert}
                 onChange={(e) => setFeuVert(e.target.checked)}
               />
-              Victor a donné son feu vert pour envoyer ces {candidats.length} conversion
-              {candidats.length > 1 ? "s" : ""} à Meta.
+              Victor a donné son feu vert pour envoyer{" "}
+              {candidats.length > 1 ? `ces ${candidats.length} conversions` : "cette conversion"} à Meta.
             </label>
             <div>
               <button
@@ -106,7 +106,11 @@ export function RattrapageConversions() {
                 onClick={envoyer}
                 disabled={pending || !feuVert}
               >
-                {pending ? "Envoi…" : `Envoyer ces ${candidats.length} conversion${candidats.length > 1 ? "s" : ""} à Meta`}
+                {pending
+                  ? "Envoi…"
+                  : candidats.length > 1
+                    ? `Envoyer ces ${candidats.length} conversions à Meta`
+                    : "Envoyer cette conversion à Meta"}
               </button>
             </div>
           </div>
