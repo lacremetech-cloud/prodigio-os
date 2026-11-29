@@ -14,10 +14,13 @@
 --  - Schedule             : entrées « visite planifiée » et visites inscrites
 --                           à l'agenda (tâches « visite ») ↔ journal
 --                           « Schedule » ;
---  - les nouveaux signaux de l'étape 4, EN ESSAI (« simulee » au journal tant
---    que Victor n'a pas posé l'interrupteur) :
+--  - les nouveaux signaux de l'étape 4 (« simulee » au journal tant que leur
+--    interrupteur est en essai ; les trois du CRM partent depuis le
+--    29/11/2026, les paliers restent en essai) :
 --      LeadQualifie       : personnes devenues « qualifié » ou « gros
---                           potentiel » (journal d'audit) ;
+--                           potentiel » (journal d'audit, panneau), ou passées
+--                           au statut « qualifié » par l'ancien bouton
+--                           « Qualifier » de la fiche ;
 --      Contact            : entrées « R1 planifié » ;
 --      SubmitApplication  : offres enregistrées ;
 --      LeadBudgetAuMoins… : demandes dont la réponse DÉCLARÉE atteint le
@@ -74,8 +77,13 @@ faits (semaine, evenement, mesure, valeur) as (
          'CRM · personnes devenues qualifiées', count(*)
     from public.audit_events ae cross join p
    where ae.entity_type = 'buyer_profile'
-     and ae.new_value ->> 'qualification' in ('qualifie', 'gros_potentiel')
-     and coalesce(ae.old_value ->> 'qualification', '') not in ('qualifie', 'gros_potentiel')
+     and (
+           (ae.new_value ->> 'qualification' in ('qualifie', 'gros_potentiel')
+            and coalesce(ae.old_value ->> 'qualification', '') not in ('qualifie', 'gros_potentiel'))
+        or (ae.event_type = 'acquereur_qualification'
+            and ae.new_value ->> 'status' = 'qualifie'
+            and coalesce(ae.old_value ->> 'status', '') <> 'qualifie')
+         )
      and (ae.created_at at time zone 'Europe/Paris')::date between p.debut and p.fin
    group by 1
   union all

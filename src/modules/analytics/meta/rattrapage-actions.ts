@@ -4,8 +4,11 @@ import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireCrmSession } from "@/modules/crm/auth/session";
 import { canPiloter } from "@/modules/crm/auth/roles";
+import type { MetaSendOutcome } from "./capi";
 import { conversionInscriptionTerminee, conversionRendezVous } from "./conversions";
+import type { EvenementRattrape } from "./rattrapage";
 import { lireCandidatsAuRattrapage, type CandidatAffiche } from "./rattrapage-lecture";
+import { signalContact, signalLeadQualifie, signalOffre } from "./signaux";
 
 /**
  * Le rattrapage des conversions des 7 derniers jours, en DEUX gestes séparés,
@@ -16,8 +19,20 @@ import { lireCandidatsAuRattrapage, type CandidatAffiche } from "./rattrapage-le
  *     l'aperçu). Le serveur recalcule tout : il ne croit pas la liste du
  *     navigateur.
  * L'envoi passe par les fonctions ordinaires : production seulement, une
- * conversion déjà partie ne repart pas, tout s'écrit au journal.
+ * conversion déjà partie ne repart pas, tout s'écrit au journal. Un signal du
+ * CRM dont l'interrupteur est en essai s'affiche, mais ne part jamais d'ici.
  */
+
+/** Chaque conversion par sa fonction ordinaire, avec l'heure réelle du fait. */
+const ENVOI: Record<EvenementRattrape, (s: SupabaseServer, interestId: string, at: Date) => Promise<MetaSendOutcome>> = {
+  CompleteRegistration: conversionInscriptionTerminee,
+  Schedule: conversionRendezVous,
+  LeadQualifie: signalLeadQualifie,
+  Contact: signalContact,
+  SubmitApplication: signalOffre,
+};
+
+type SupabaseServer = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export type ResultatApercu = { ok: true; candidats: CandidatAffiche[] } | { ok: false; error: string };
 
@@ -57,21 +72,19 @@ export async function lancerRattrapageAction(input: unknown): Promise<ResultatEn
   const supabase = await createSupabaseServerClient();
   const lu = await lireCandidatsAuRattrapage(supabase, new Date());
   if (lu.etat !== "ok") return { ok: false, error: "La liste n'a pas pu être relue. Rien n'a été envoyé." };
-  if (lu.candidats.length !== parsed.data.nombre) {
+  // Seulement ce qui partira : un signal du CRM en essai ne part jamais d'ici.
+  const aEnvoyer = lu.candidats.filter((c) => c.partira);
+  if (aEnvoyer.length !== parsed.data.nombre) {
     return {
       ok: false,
-      error: `La liste a changé depuis l'aperçu (${lu.candidats.length} au lieu de ${parsed.data.nombre}). Rien n'a été envoyé : refaites l'aperçu.`,
+      error: `La liste a changé depuis l'aperçu (${aEnvoyer.length} au lieu de ${parsed.data.nombre}). Rien n'a été envoyé : refaites l'aperçu.`,
     };
   }
 
   let envoyees = 0;
   const nonEnvoyees: Record<string, number> = {};
-  for (const c of lu.candidats) {
-    const at = new Date(c.le);
-    const res =
-      c.eventName === "CompleteRegistration"
-        ? await conversionInscriptionTerminee(supabase, c.interestId, at)
-        : await conversionRendezVous(supabase, c.interestId, at);
+  for (const c of aEnvoyer) {
+    const res = await ENVOI[c.eventName](supabase, c.interestId, new Date(c.le));
     if (res.sent) envoyees += 1;
     else nonEnvoyees[res.reason] = (nonEnvoyees[res.reason] ?? 0) + 1;
   }

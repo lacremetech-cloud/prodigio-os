@@ -113,12 +113,17 @@ async function dejaTracee(supabase: SupabaseClient, eventId: string, mode: ModeS
   }
 }
 
-/** Un signal du CRM, sur une manifestation : le même contexte que les autres conversions. */
+/**
+ * Un signal du CRM, sur une manifestation : le même contexte que les autres
+ * conversions. `at` : le moment réel du fait, pour le rattrapage ; à défaut,
+ * maintenant (le geste vient d'avoir lieu).
+ */
 async function signalDuCrm(
   supabase: SupabaseClient,
   eventName: Extract<MetaEventName, "LeadQualifie" | "Contact" | "SubmitApplication">,
   eventId: string,
   interestId: string,
+  at?: Date,
 ): Promise<MetaSendOutcome> {
   const contexte = await contexteDeLaManifestation(supabase, interestId);
   if (!contexte) return tracer(supabase, eventName, eventId, interestId, { sent: false, reason: "sans_correspondance" });
@@ -130,6 +135,7 @@ async function signalDuCrm(
     conversion: {
       eventName,
       eventId,
+      eventTime: at,
       eventSourceUrl: contexte.sourceUrl,
       identity: contexte.identity,
       customData: contexte.customData,
@@ -138,18 +144,18 @@ async function signalDuCrm(
 }
 
 /** `LeadQualifie` — l'équipe qualifie la personne (« qualifié » ou « gros potentiel »). Une fois par manifestation. */
-export function signalLeadQualifie(supabase: SupabaseClient, interestId: string): Promise<MetaSendOutcome> {
-  return signalDuCrm(supabase, "LeadQualifie", `leadqualifie-${interestId}`, interestId);
+export function signalLeadQualifie(supabase: SupabaseClient, interestId: string, at?: Date): Promise<MetaSendOutcome> {
+  return signalDuCrm(supabase, "LeadQualifie", `leadqualifie-${interestId}`, interestId, at);
 }
 
 /** `Contact` — le dossier entre en « R1 planifié ». Une fois par manifestation. */
-export function signalContact(supabase: SupabaseClient, interestId: string): Promise<MetaSendOutcome> {
-  return signalDuCrm(supabase, "Contact", `contact-${interestId}`, interestId);
+export function signalContact(supabase: SupabaseClient, interestId: string, at?: Date): Promise<MetaSendOutcome> {
+  return signalDuCrm(supabase, "Contact", `contact-${interestId}`, interestId, at);
 }
 
 /** `SubmitApplication` — une offre est enregistrée. Une fois par manifestation. */
-export function signalOffre(supabase: SupabaseClient, interestId: string): Promise<MetaSendOutcome> {
-  return signalDuCrm(supabase, "SubmitApplication", `offre-${interestId}`, interestId);
+export function signalOffre(supabase: SupabaseClient, interestId: string, at?: Date): Promise<MetaSendOutcome> {
+  return signalDuCrm(supabase, "SubmitApplication", `offre-${interestId}`, interestId, at);
 }
 
 /**

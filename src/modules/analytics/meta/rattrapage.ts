@@ -13,31 +13,61 @@ import { jour } from "./conversions";
  * l'identifiant d'événement qu'ils auraient porté (le même qu'à l'ordinaire :
  * Meta dédoublonne, rien ne compte deux fois), moins ceux qui sont déjà
  * partis. L'envoi lui-même est un geste séparé, sur le feu vert de Victor.
- * Seules les deux conversions d'origine sont rattrapées. Les nouveaux signaux
- * ne partent que des gestes faits depuis leur passage à l'envoi (pour les trois
- * signaux du CRM, le 29/11/2026) ; les paliers restent en essai (docs/27).
+ *
+ * Ce qui se rattrape : les deux conversions d'origine (`CompleteRegistration`,
+ * `Schedule`) et, depuis le 29/11/2026, les trois signaux du CRM
+ * (`LeadQualifie`, `Contact`, `SubmitApplication`) — ceux-ci seulement quand
+ * leur interrupteur est sur « envoi » (la lecture le dit). Jamais les paliers
+ * de budget. Un « qualifié » ne se rattrape que si la personne l'est encore
+ * aujourd'hui : l'équipe a pu revenir sur sa décision.
  */
 
 /** 7 jours moins une heure de marge : un événement envoyé à la limite serait refusé. */
 export const FENETRE_RATTRAPAGE_MS = 7 * 24 * 3600 * 1000 - 3600 * 1000;
 
-export type TypeRattrapage = "inscription_terminee" | "rendez_vous";
+export type TypeRattrapage = "inscription_terminee" | "rendez_vous" | "lead_qualifie" | "contact" | "offre";
 
 export interface FaitARattraper {
   type: TypeRattrapage;
   interestId: string;
   /** Le moment du fait (ISO). */
   le: string;
+  /** La personne, quand on la connaît : un « qualifié » se vérifie sur elle. */
+  personne?: string;
 }
 
+export type EvenementRattrape = "CompleteRegistration" | "Schedule" | "LeadQualifie" | "Contact" | "SubmitApplication";
+
 export interface CandidatRattrapage extends FaitARattraper {
-  eventName: "CompleteRegistration" | "Schedule";
+  eventName: EvenementRattrape;
   eventId: string;
+}
+
+const EVENEMENT: Record<TypeRattrapage, EvenementRattrape> = {
+  inscription_terminee: "CompleteRegistration",
+  rendez_vous: "Schedule",
+  lead_qualifie: "LeadQualifie",
+  contact: "Contact",
+  offre: "SubmitApplication",
+};
+
+/** Les identifiants de l'envoi ordinaire, au caractère près : Meta dédoublonne. */
+const IDENTIFIANT: Record<TypeRattrapage, (f: FaitARattraper) => string> = {
+  inscription_terminee: (f) => `qualifie-${f.interestId}`,
+  rendez_vous: (f) => `visite-${f.interestId}-${jour(new Date(f.le))}`,
+  lead_qualifie: (f) => `leadqualifie-${f.interestId}`,
+  contact: (f) => `contact-${f.interestId}`,
+  offre: (f) => `offre-${f.interestId}`,
+};
+
+/** Un signal du CRM : il ne se rattrape que si son interrupteur est sur « envoi ». */
+export function estSignalDuCrm(eventName: EvenementRattrape): boolean {
+  return eventName === "LeadQualifie" || eventName === "Contact" || eventName === "SubmitApplication";
 }
 
 /** L'identifiant que la conversion aurait porté, au jour (UTC) du fait — comme à l'ordinaire. */
 export function identifiantDuFait(f: FaitARattraper): string {
-  return f.type === "inscription_terminee" ? `qualifie-${f.interestId}` : `visite-${f.interestId}-${jour(new Date(f.le))}`;
+  return IDENTIFIANT[f.type](f);
 }
 
 /**
@@ -59,11 +89,7 @@ export function candidatsAuRattrapage(
     if (dejaEnvoyes.has(eventId)) continue;
     const deja = parIdentifiant.get(eventId);
     if (deja && Date.parse(deja.le) <= at) continue;
-    parIdentifiant.set(eventId, {
-      ...f,
-      eventId,
-      eventName: f.type === "inscription_terminee" ? "CompleteRegistration" : "Schedule",
-    });
+    parIdentifiant.set(eventId, { ...f, eventId, eventName: EVENEMENT[f.type] });
   }
   return [...parIdentifiant.values()].sort((a, b) => Date.parse(a.le) - Date.parse(b.le));
 }
@@ -79,12 +105,108 @@ export interface EvenementDePersonne {
 }
 
 /** Une entrée réelle dans une étape : d'une autre étape vers celle-ci (anciennes clés traduites). */
-export function entreeDansEtape(e: EvenementDePersonne): TypeRattrapage | null {
+export function entreeDansEtape(e: EvenementDePersonne): "inscription_terminee" | "rendez_vous" | "contact" | null {
   if (!e.nouvelle) return null;
   const apres = definitionEtape(e.nouvelle).valeur;
   const avant = e.ancienne ? definitionEtape(e.ancienne).valeur : null;
   if (apres === avant) return null;
   if (apres === "en_discussion") return "inscription_terminee";
   if (apres === "visite_planifiee") return "rendez_vous";
+  if (apres === "r1_planifie") return "contact";
   return null;
+}
+
+/** « Qualifié » et « gros potentiel » : les deux qualifications qui comptent comme qualifiées. */
+const QUALIFIEES = new Set(["qualifie", "gros_potentiel"]);
+
+/** La personne DEVIENT qualifiée (panneau, ancien traitement) : la règle de l'envoi ordinaire. */
+export function devientQualifiee(ancienne: string | null, nouvelle: string | null): boolean {
+  return QUALIFIEES.has(nouvelle ?? "") && !QUALIFIEES.has(ancienne ?? "");
+}
+
+/**
+ * Toujours qualifiée aujourd'hui ? Deux champs le disent : la qualification du
+ * panneau, et le statut de l'ancien bouton « Qualifier » de la fiche. Les deux
+ * déclenchent `LeadQualifie` à l'ordinaire.
+ */
+export function toujoursQualifiee(p: { qualification: string | null; qualification_status: string | null }): boolean {
+  return QUALIFIEES.has(p.qualification ?? "") || p.qualification_status === "qualifie";
+}
+
+/** Une ligne du journal d'audit d'une personne, réduite à ce que le rattrapage lit. */
+export interface LigneAudit {
+  personne: string;
+  le: string;
+  eventType: string | null;
+  ancienneEtape: string | null;
+  nouvelleEtape: string | null;
+  /** Qualification du panneau (`qualification`). */
+  ancienneQualification: string | null;
+  nouvelleQualification: string | null;
+  /** Statut de l'ancien bouton « Qualifier » (`qualification_status`). */
+  ancienStatut: string | null;
+  nouveauStatut: string | null;
+  /** La demande que le panneau a notée, s'il y en a une. */
+  interestId: string | null;
+  /** Pour une offre : le bien de l'offre. */
+  propertyId: string | null;
+}
+
+/** Un fait lu au journal d'audit, avant de savoir à quelle demande il se rattache. */
+export interface FaitDeLaPersonne {
+  type: "inscription_terminee" | "rendez_vous" | "contact" | "lead_qualifie" | "offre";
+  personne: string;
+  le: string;
+  interestId: string | null;
+  propertyId: string | null;
+}
+
+/**
+ * Les faits d'une ligne du journal d'audit, avec les règles de l'envoi
+ * ordinaire : entrées en discussion, en visite planifiée et en R1 planifié ;
+ * la personne qui devient qualifiée (panneau, ou ancien bouton « Qualifier ») ;
+ * une offre enregistrée. Une même ligne peut porter plusieurs faits (le
+ * panneau écrit l'étape et la qualification d'un coup).
+ */
+export function faitsDeLaLigne(l: LigneAudit): FaitDeLaPersonne[] {
+  const base = { personne: l.personne, le: l.le, interestId: l.interestId, propertyId: null };
+  const faits: FaitDeLaPersonne[] = [];
+  const etape = entreeDansEtape({
+    personne: l.personne,
+    le: l.le,
+    ancienne: l.ancienneEtape,
+    nouvelle: l.nouvelleEtape,
+    interestId: l.interestId,
+  });
+  if (etape) faits.push({ type: etape, ...base });
+  const qualifiee =
+    devientQualifiee(l.ancienneQualification, l.nouvelleQualification) ||
+    (l.eventType === "acquereur_qualification" && l.nouveauStatut === "qualifie" && l.ancienStatut !== "qualifie");
+  if (qualifiee) faits.push({ type: "lead_qualifie", ...base });
+  if (l.eventType === "acquereur_offre") faits.push({ type: "offre", ...base, propertyId: l.propertyId });
+  return faits;
+}
+
+/** Une demande de la personne, telle qu'on la lit pour rattacher un fait. */
+export interface DemandeDeLaPersonne {
+  id: string;
+  created_at: string;
+  property_id: string | null;
+}
+
+/**
+ * La demande d'un fait, comme à l'ordinaire : celle que le panneau a notée ;
+ * pour une offre, la demande du bien de l'offre ; sinon la plus récente de la
+ * personne au moment du fait (à défaut, sa plus récente).
+ * `demandes` : celles de la personne, de la plus ancienne à la plus récente.
+ */
+export function demandeDuFait(f: FaitDeLaPersonne, demandes: readonly DemandeDeLaPersonne[]): string | null {
+  if (f.interestId) return f.interestId;
+  const auMoment = (liste: readonly DemandeDeLaPersonne[]) =>
+    (liste.filter((d) => d.created_at <= f.le).at(-1) ?? liste.at(-1))?.id ?? null;
+  if (f.type === "offre" && f.propertyId) {
+    const duBien = auMoment(demandes.filter((d) => d.property_id === f.propertyId));
+    if (duBien) return duBien;
+  }
+  return auMoment(demandes);
 }

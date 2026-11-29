@@ -14,7 +14,7 @@ vi.mock("@/config", async (importOriginal) => {
   };
 });
 
-const { envoyerOuEssayer, paliersAtteints, signauxDeBudget, PALIERS } = await import("./signaux");
+const { envoyerOuEssayer, paliersAtteints, signalLeadQualifie, signauxDeBudget, PALIERS } = await import("./signaux");
 
 /**
  * LES NOUVEAUX SIGNAUX, EN ESSAI : rien ne part chez Meta tant que Victor n'a
@@ -161,6 +161,61 @@ describe("en essai, rien ne part", () => {
     });
     expect(res).toEqual({ sent: true });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(lignes[0]).toMatchObject({ p_resultat: "envoyee" });
+  });
+});
+
+describe("un signal du CRM rattrapé", () => {
+  /** La demande et son bien, comme les lit `contexteDeLaManifestation`. */
+  function crm() {
+    const lignes: Record<string, unknown>[] = [];
+    const supabase = {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        if (fn === "crm_meta_conversion_log") lignes.push(args);
+        if (fn === "crm_meta_conversion_deja_envoyee") return { data: false, error: null };
+        return { data: null, error: null };
+      },
+      from: () => ({
+        select: (colonnes: string) => ({
+          eq: () => ({
+            maybeSingle: async () =>
+              colonnes.includes("contact_email")
+                ? {
+                    data: {
+                      contact_email: "camille@example.test",
+                      contact_phone: "+33612345678",
+                      contact_first_name: null,
+                      contact_last_name: null,
+                      fbclid: "IwAR1",
+                      origin_url: null,
+                      created_at: "2026-11-20T10:00:00Z",
+                      property_id: "b-1",
+                      buyer_profile_id: "p-1",
+                    },
+                    error: null,
+                  }
+                : { data: { property_id: "b-1", properties: { commercial_title: "Villa essai", project_name: null } }, error: null },
+          }),
+        }),
+      }),
+    };
+    return { supabase: supabase as unknown as Parameters<typeof signalLeadQualifie>[0], lignes };
+  }
+
+  it("part avec l'heure RÉELLE du fait et l'identifiant ordinaire", async () => {
+    h.signaux = "envoi";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    const { supabase, lignes } = crm();
+    const le = new Date("2026-11-25T10:14:00Z");
+    expect(await signalLeadQualifie(supabase, "i-1", le)).toEqual({ sent: true });
+    const corps = JSON.parse(String((fetchSpy.mock.calls[0]![1] as RequestInit).body)) as {
+      data: { event_name: string; event_id: string; event_time: number }[];
+    };
+    expect(corps.data[0]).toMatchObject({
+      event_name: "LeadQualifie",
+      event_id: "leadqualifie-i-1",
+      event_time: Math.floor(le.getTime() / 1000),
+    });
     expect(lignes[0]).toMatchObject({ p_resultat: "envoyee" });
   });
 });

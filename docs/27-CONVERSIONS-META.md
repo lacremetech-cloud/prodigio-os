@@ -182,8 +182,9 @@ rien écrire — surtout pas une fausse conversion « partie », que la question
 
 **Contrôle** : `scripts/conversions-meta-controles.sql` (lecture seule) met,
 semaine par semaine, les faits du CRM (demandes, entrées en discussion,
-entrées en visite et visites inscrites) en face du journal. Recette locale :
-`scripts/conversions-meta.sql`.
+entrées en visite et visites inscrites, qualifications — panneau et ancien
+bouton « Qualifier » —, entrées en R1 planifié, offres, paliers déclarés) en
+face du journal. Recette locale : `scripts/conversions-meta.sql`.
 
 ## Le rattrapage des 7 derniers jours
 
@@ -196,23 +197,37 @@ c'est perdu.
 l'administrateur, en deux gestes :
 
 1. **« Voir ce qui partirait »** : n'envoie rien. La liste des faits du CRM de
-   la fenêtre (7 jours moins une heure de marge) — entrées en discussion et en
-   visite planifiée lues au journal d'audit, visites inscrites à l'agenda —
-   dont la conversion n'est pas déjà partie (la question est posée à
+   la fenêtre (7 jours moins une heure de marge) — entrées en discussion, en
+   visite planifiée et en R1 planifié, qualifications et offres lues au
+   journal d'audit, visites inscrites à l'agenda — dont la conversion n'est
+   pas déjà partie (la question est posée à
    `crm_meta_conversion_deja_envoyee`, identifiant par identifiant). Le type,
    la date et le bien ; aucune donnée personnelle.
 2. **L'envoi**, seulement après la case « Victor a donné son feu vert » : le
    serveur recalcule la liste, et n'envoie rien si elle a changé depuis
    l'aperçu. Chaque conversion part avec **l'heure réelle du fait** et le
    **même identifiant qu'à l'ordinaire** (`qualifie-<demande>`,
-   `visite-<demande>-<jour du fait>`) : Meta dédoublonne, et le serveur
-   vérifie d'abord qu'elle n'est pas déjà partie. Sans bien précis, la demande
-   la plus récente de la personne au moment du fait. Tout s'écrit au journal.
+   `visite-<demande>-<jour du fait>`, `leadqualifie-<demande>`,
+   `contact-<demande>`, `offre-<demande>`) : Meta dédoublonne, et le serveur
+   vérifie d'abord qu'elle n'est pas déjà partie. Sans demande notée, la
+   demande la plus récente de la personne au moment du fait ; pour une offre,
+   la demande du bien de l'offre. Tout s'écrit au journal.
 
-Seules `CompleteRegistration` et `Schedule` se rattrapent, et les `Lead`
-manquants sont plus anciens que 7 jours. Les trois signaux du CRM ne partent
-que des gestes faits depuis leur passage à l'envoi (29/11/2026, 13 h 17) ;
-les paliers ne partent pas tant qu'ils sont en essai.
+**Les trois signaux du CRM se rattrapent depuis le 29/11/2026**, à la demande
+de Victor : la personne devenue « qualifié » ou « gros potentiel » (panneau)
+ou passée au statut « qualifié » par l'ancien bouton « Qualifier » de la
+fiche ; l'entrée en « R1 planifié » ; l'offre enregistrée. Trois règles :
+
+- seulement quand `META_CAPI_SIGNAUX` est sur « envoi » : en essai, ils
+  s'affichent à part et ne partent pas ;
+- un « qualifié » ne se rattrape que si la personne l'est encore aujourd'hui
+  (l'un ou l'autre des deux champs) : l'équipe a pu revenir sur sa décision,
+  et Meta apprendrait d'un signal retiré ;
+- un fait de plus de 7 jours ne part pas. Meta refuse un `event_time` de plus
+  de 7 jours, et l'envoyer à la date du jour fausserait la mesure.
+
+Les `Lead` manquants sont plus anciens que 7 jours : aucun ne se rattrape. Les
+paliers de budget ne se rattrapent jamais.
 
 **Fait le 29/11/2026**, en production, sur le feu vert de Victor : l'aperçu
 suivant ne montrait plus rien à rattraper.
