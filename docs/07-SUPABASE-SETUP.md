@@ -1714,7 +1714,7 @@ dépôt ; aucun chiffre du CRM n'est écrit ici) :
 
 ---
 
-## 22. Conversions Meta — les nouveaux signaux en essai (`20261128210000_signaux_meta_en_essai`) — **NON APPLIQUÉE**
+## 22. Conversions Meta — les nouveaux signaux en essai (`20261128210000_signaux_meta_en_essai`) — **APPLIQUÉE le 29/11/2026**
 
 Détail : [27-CONVERSIONS-META.md](27-CONVERSIONS-META.md), « Les nouveaux
 signaux de l'étape 4 ». Empreinte SHA-256 du fichier :
@@ -1802,3 +1802,29 @@ CRM.
   une fois — pas ceux d'une demande d'hier, ni un signal du CRM, ni un nom
   forgé ; « déjà essayé ? » vrai pour un essai et pour un envoi, faux pour un
   refus, faux hors de l'équipe ; un essai ne compte pas comme un envoi.
+
+### Résultat de l'application (29/11/2026)
+
+Appliquée en production par la session de l'iMac, dans l'éditeur SQL de
+Supabase, à 9 h 25, avec l'accord écrit de Victor (« Oui, tout d'un coup »,
+9 h 23, pour chaque migration de l'étape 4 relue et conforme qui ne touche
+aucune ligne existante, ne supprime rien et ne fait rien partir chez Meta —
+ce qui est le cas de celle-ci) ; tête de la PR et empreinte `9c52846a…687b`
+revérifiées juste avant, sur le contenu collé ; contrôle automatique au vert.
+Relevés faits sur place (aucun chiffre du journal ni du CRM n'est écrit ici) :
+
+- **Avant** : la base dans l'état du § 21 (sept motifs, fonction de la
+  version du § 21, `crm_meta_conversion_deja_simulee` absente).
+- **Après** : contrainte aux huit motifs ; `crm_meta_conversion_log` : même
+  signature, definer, `public` false, `anon` true, `authenticated` true,
+  porte étroite, garde d'équipe et paliers présents, corps identique au
+  fichier ; `crm_meta_conversion_deja_simulee` : definer, sql stable,
+  `public` false, `anon` false, `authenticated` true, garde d'équipe, corps
+  identique au fichier, faux sans session ; `crm_meta_conversion_deja_envoyee`
+  inchangée ; journal : le même nombre de lignes, les mêmes événements et
+  motifs qu'avant ; index, RLS et politique de lecture inchangés. Aucun essai
+  d'écriture.
+- **Usage réel** depuis la migration du § 21 : chaque demande arrivée a son
+  `Lead` « envoyee » en une seconde environ. Le premier envoi depuis le
+  panneau, et les premières lignes « simulee », restent à voir après la
+  fusion.
