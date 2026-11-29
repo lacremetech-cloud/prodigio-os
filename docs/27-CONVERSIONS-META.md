@@ -220,9 +220,10 @@ fiche ; l'entrée en « R1 planifié » ; l'offre enregistrée. Trois règles :
 
 - seulement quand `META_CAPI_SIGNAUX` est sur « envoi » : en essai, ils
   s'affichent à part et ne partent pas ;
-- un « qualifié » ne se rattrape que si la personne l'est encore aujourd'hui
-  (l'un ou l'autre des deux champs) : l'équipe a pu revenir sur sa décision,
-  et Meta apprendrait d'un signal retiré ;
+- un « qualifié » ne se rattrape que si la personne l'est encore aujourd'hui,
+  jugé sur le champ qui a porté le fait (la qualification du panneau, ou le
+  statut de l'ancien bouton) : l'équipe a pu revenir sur sa décision, et Meta
+  apprendrait d'un signal retiré ;
 - un fait de plus de 7 jours ne part pas. Meta refuse un `event_time` de plus
   de 7 jours, et l'envoyer à la date du jour fausserait la mesure.
 

@@ -116,7 +116,7 @@ export async function lireCandidatsAuRattrapage(supabase: SupabaseClient, mainte
     const faits: FaitARattraper[] = [];
     for (const f of faitsDesPersonnes) {
       const interestId = demandeDuFait(f, demandesParPersonne.get(f.personne) ?? []);
-      if (interestId) faits.push({ type: f.type, interestId, le: f.le, personne: f.personne });
+      if (interestId) faits.push({ type: f.type, interestId, le: f.le, personne: f.personne, source: f.source ?? undefined });
     }
     for (const v of visites) {
       if (v.interest_id) faits.push({ type: "rendez_vous", interestId: v.interest_id, le: v.created_at });
@@ -139,9 +139,10 @@ export async function lireCandidatsAuRattrapage(supabase: SupabaseClient, mainte
 
     let candidats = candidatsAuRattrapage(faits, dejaEnvoyes, maintenant);
 
-    /* Un « qualifié » ne se rattrape que si la personne l'est encore : l'équipe
-       a pu revenir sur sa décision depuis, et Meta apprendrait d'un signal
-       qu'elle a retiré. Une personne illisible n'est pas rattrapée. */
+    /* Un « qualifié » ne se rattrape que si la personne l'est encore, selon le
+       champ qui a porté le fait : l'équipe a pu revenir sur sa décision
+       depuis, et Meta apprendrait d'un signal qu'elle a retiré. Une personne
+       illisible n'est pas rattrapée. */
     const aVerifier = [
       ...new Set(candidats.filter((c) => c.eventName === "LeadQualifie" && c.personne).map((c) => c.personne!)),
     ];
@@ -151,12 +152,17 @@ export async function lireCandidatsAuRattrapage(supabase: SupabaseClient, mainte
         .select("id, qualification, qualification_status")
         .in("id", aVerifier);
       if (error) throw error;
-      const qualifiees = new Set(
-        ((data ?? []) as { id: string; qualification: string | null; qualification_status: string | null }[])
-          .filter(toujoursQualifiee)
-          .map((p) => p.id),
+      const profils = new Map(
+        ((data ?? []) as { id: string; qualification: string | null; qualification_status: string | null }[]).map((p) => [
+          p.id,
+          p,
+        ]),
       );
-      candidats = candidats.filter((c) => c.eventName !== "LeadQualifie" || (c.personne != null && qualifiees.has(c.personne)));
+      candidats = candidats.filter((c) => {
+        if (c.eventName !== "LeadQualifie") return true;
+        const profil = c.personne ? profils.get(c.personne) : undefined;
+        return profil != null && toujoursQualifiee(profil, c.source);
+      });
     }
 
     // Les signaux du CRM ne partent que si leur interrupteur est sur « envoi ».

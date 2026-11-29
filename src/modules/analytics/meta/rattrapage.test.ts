@@ -119,11 +119,16 @@ describe("« qualifié » : la règle de l'envoi ordinaire", () => {
     expect(devientQualifiee("qualifie", null)).toBe(false);
   });
 
-  it("toujours qualifiée aujourd'hui : l'un ou l'autre des deux champs", () => {
-    expect(toujoursQualifiee({ qualification: "gros_potentiel", qualification_status: null })).toBe(true);
-    expect(toujoursQualifiee({ qualification: "a_qualifier", qualification_status: "qualifie" })).toBe(true);
-    expect(toujoursQualifiee({ qualification: "non_qualifie", qualification_status: "ecarte" })).toBe(false);
-    expect(toujoursQualifiee({ qualification: null, qualification_status: null })).toBe(false);
+  it("toujours qualifiée aujourd'hui : sur le champ qui a porté le fait", () => {
+    // La qualification du panneau.
+    expect(toujoursQualifiee({ qualification: "gros_potentiel", qualification_status: "non_qualifie" }, "qualification")).toBe(true);
+    expect(toujoursQualifiee({ qualification: "non_qualifie", qualification_status: "qualifie" }, "qualification")).toBe(false);
+    // Le statut de l'ancien bouton « Qualifier ».
+    expect(toujoursQualifiee({ qualification: "a_qualifier", qualification_status: "qualifie" }, "statut")).toBe(true);
+    expect(toujoursQualifiee({ qualification: "qualifie", qualification_status: "ecarte" }, "statut")).toBe(false);
+    // Sans source connue : la qualification du panneau.
+    expect(toujoursQualifiee({ qualification: "qualifie", qualification_status: null }, undefined)).toBe(true);
+    expect(toujoursQualifiee({ qualification: null, qualification_status: null }, undefined)).toBe(false);
   });
 });
 
@@ -156,12 +161,12 @@ describe("les faits d'une ligne du journal d'audit", () => {
     );
     expect(faits.map((f) => f.type)).toEqual(["contact", "lead_qualifie"]);
     expect(faits.every((f) => f.interestId === "i-1" && f.personne === "p-1")).toBe(true);
+    expect(faits.map((f) => f.source)).toEqual([null, "qualification"]);
   });
 
   it("l'ancien bouton « Qualifier » : son statut qui passe à « qualifié »", () => {
-    expect(types(ligne({ eventType: "acquereur_qualification", ancienStatut: "en_cours", nouveauStatut: "qualifie" }))).toEqual([
-      "lead_qualifie",
-    ]);
+    const [fait] = faitsDeLaLigne(ligne({ eventType: "acquereur_qualification", ancienStatut: "en_cours", nouveauStatut: "qualifie" }));
+    expect(fait).toMatchObject({ type: "lead_qualifie", source: "statut" });
     expect(types(ligne({ eventType: "acquereur_qualification", ancienStatut: "qualifie", nouveauStatut: "qualifie" }))).toEqual([]);
     // Un « status » hors de cette action ne compte pas.
     expect(types(ligne({ ancienStatut: "en_cours", nouveauStatut: "qualifie" }))).toEqual([]);
@@ -171,7 +176,7 @@ describe("les faits d'une ligne du journal d'audit", () => {
     const [offre] = faitsDeLaLigne(
       ligne({ eventType: "acquereur_offre", ancienneEtape: "visite_faite", nouvelleEtape: "offre_en_cours", propertyId: "b-1" }),
     );
-    expect(offre).toEqual({ type: "offre", personne: "p-1", le: ilYa(3), interestId: null, propertyId: "b-1" });
+    expect(offre).toEqual({ type: "offre", personne: "p-1", le: ilYa(3), interestId: null, propertyId: "b-1", source: null });
   });
 
   it("rien de neuf : aucun fait", () => {
@@ -192,6 +197,7 @@ describe("la demande d'un fait", () => {
     le: "2026-11-25T10:00:00Z",
     interestId: null,
     propertyId: null,
+    source: null,
     ...f,
   });
 

@@ -34,7 +34,12 @@ export interface FaitARattraper {
   le: string;
   /** La personne, quand on la connaît : un « qualifié » se vérifie sur elle. */
   personne?: string;
+  /** Pour un « qualifié » : le champ qui l'a porté, et sur lequel il se vérifie. */
+  source?: SourceQualification;
 }
+
+/** La qualification du panneau (`qualification`), ou le statut de l'ancien bouton « Qualifier » (`qualification_status`). */
+export type SourceQualification = "qualification" | "statut";
 
 export type EvenementRattrape = "CompleteRegistration" | "Schedule" | "LeadQualifie" | "Contact" | "SubmitApplication";
 
@@ -125,12 +130,17 @@ export function devientQualifiee(ancienne: string | null, nouvelle: string | nul
 }
 
 /**
- * Toujours qualifiée aujourd'hui ? Deux champs le disent : la qualification du
- * panneau, et le statut de l'ancien bouton « Qualifier » de la fiche. Les deux
- * déclenchent `LeadQualifie` à l'ordinaire.
+ * Toujours qualifiée aujourd'hui, selon le champ qui a porté le fait ? Deux
+ * champs déclenchent `LeadQualifie` à l'ordinaire : la qualification du
+ * panneau, et le statut de l'ancien bouton « Qualifier » de la fiche. On juge
+ * sur le même : une personne passée « non qualifié » au panneau n'est pas
+ * sauvée par un vieux statut, ni l'inverse.
  */
-export function toujoursQualifiee(p: { qualification: string | null; qualification_status: string | null }): boolean {
-  return QUALIFIEES.has(p.qualification ?? "") || p.qualification_status === "qualifie";
+export function toujoursQualifiee(
+  p: { qualification: string | null; qualification_status: string | null },
+  source: SourceQualification | undefined,
+): boolean {
+  return source === "statut" ? p.qualification_status === "qualifie" : QUALIFIEES.has(p.qualification ?? "");
 }
 
 /** Une ligne du journal d'audit d'une personne, réduite à ce que le rattrapage lit. */
@@ -159,6 +169,8 @@ export interface FaitDeLaPersonne {
   le: string;
   interestId: string | null;
   propertyId: string | null;
+  /** Pour un « qualifié » : le champ qui l'a porté. */
+  source: SourceQualification | null;
 }
 
 /**
@@ -169,7 +181,7 @@ export interface FaitDeLaPersonne {
  * panneau écrit l'étape et la qualification d'un coup).
  */
 export function faitsDeLaLigne(l: LigneAudit): FaitDeLaPersonne[] {
-  const base = { personne: l.personne, le: l.le, interestId: l.interestId, propertyId: null };
+  const base = { personne: l.personne, le: l.le, interestId: l.interestId, propertyId: null, source: null };
   const faits: FaitDeLaPersonne[] = [];
   const etape = entreeDansEtape({
     personne: l.personne,
@@ -179,10 +191,11 @@ export function faitsDeLaLigne(l: LigneAudit): FaitDeLaPersonne[] {
     interestId: l.interestId,
   });
   if (etape) faits.push({ type: etape, ...base });
-  const qualifiee =
-    devientQualifiee(l.ancienneQualification, l.nouvelleQualification) ||
-    (l.eventType === "acquereur_qualification" && l.nouveauStatut === "qualifie" && l.ancienStatut !== "qualifie");
-  if (qualifiee) faits.push({ type: "lead_qualifie", ...base });
+  if (devientQualifiee(l.ancienneQualification, l.nouvelleQualification)) {
+    faits.push({ type: "lead_qualifie", ...base, source: "qualification" });
+  } else if (l.eventType === "acquereur_qualification" && l.nouveauStatut === "qualifie" && l.ancienStatut !== "qualifie") {
+    faits.push({ type: "lead_qualifie", ...base, source: "statut" });
+  }
   if (l.eventType === "acquereur_offre") faits.push({ type: "offre", ...base, propertyId: l.propertyId });
   return faits;
 }
