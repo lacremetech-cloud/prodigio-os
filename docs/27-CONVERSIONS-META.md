@@ -230,6 +230,9 @@ fiche ; l'entrée en « R1 planifié » ; l'offre enregistrée. Trois règles :
 Les `Lead` manquants sont plus anciens que 7 jours : aucun ne se rattrape. Les
 paliers de budget ne se rattrapent jamais.
 
+**Rattrapage des signaux du CRM fait le 29/11/2026**, en production, sur le
+feu vert de Victor : l'aperçu suivant ne montrait plus rien à rattraper.
+
 **Fait le 29/11/2026**, en production, sur le feu vert de Victor : l'aperçu
 suivant ne montrait plus rien à rattraper.
 
