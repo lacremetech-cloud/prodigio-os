@@ -297,10 +297,11 @@ a été lue.
 sont posés par le serveur (`buildUniversalPayload`), pas par le navigateur :
 un onglet ouvert avant un changement de mention, qui envoie sa demande après,
 pourrait faire enregistrer un texte que la personne n'a pas lu. La
-**Skew Protection** de Vercel règle ce cas : elle est active sur le projet,
-avec une durée maximale de 12 heures (constaté dans Vercel le 29/11/2026 à
-12 h 17, sans aucun événement de modification au journal d'activité du
-projet). Pendant ces 12 heures, l'onglet ancien envoie sa demande à son propre
+**Skew Protection** de Vercel règle ce cas. Elle était déjà active sur le
+projet, avec une durée maximale de 12 heures (constaté dans Vercel le
+29/11/2026 à 12 h 17, sans aucun événement de modification au journal
+d'activité du projet) ; Victor a porté cette durée à **30 jours** le même
+jour. Pendant cette durée, l'onglet ancien envoie sa demande à son propre
 déploiement, qui enregistre le texte qu'il affichait. Au-delà, il parle au
 déploiement du moment. Si l'identifiant de l'action n'a pas changé (clé de
 construction gardée 14 jours dans le cache de construction, ou fixée par
