@@ -224,6 +224,30 @@ end $$;
 reset role;
 
 -- =============================================================================
+\echo '--- 4 ter. Les droits de la production : aucun client ne lit le journal, les questions passent'
+-- =============================================================================
+-- En production, `authenticated` n'a pas le droit de lecture de la table (relevé
+-- du 29/11/2026). On le reproduit ici (annulé à la fin) : la lecture directe
+-- échoue, la question « déjà partie ? » répond — c'est ce que fait l'application.
+reset role;
+revoke select on public.meta_conversion_log from authenticated;
+set local role authenticated;
+set local request.jwt.claim.sub = 'c0000000-0000-0000-0000-00000000000c';
+do $$
+begin
+  begin
+    perform 1 from public.meta_conversion_log limit 1;
+    raise exception 'ÉCHEC : la table du journal se lit directement';
+  exception when insufficient_privilege then null;
+  end;
+  if not public.crm_meta_conversion_deja_envoyee('qualifie-2-envoyee') then
+    raise exception 'ÉCHEC : sans droit de lecture, « déjà partie ? » ne répond plus';
+  end if;
+  raise notice 'ok : le journal ne se lit pas, la question y répond';
+end $$;
+reset role;
+
+-- =============================================================================
 \echo '--- 5. La requête de contrôle (scripts/conversions-meta-controles.sql) compte ce qui précède'
 -- =============================================================================
 \set requete_controle `cat scripts/conversions-meta-controles.sql`

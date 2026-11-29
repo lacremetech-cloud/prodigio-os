@@ -14,7 +14,9 @@ import {
 
 /**
  * CE QUI PARTIRAIT, LU EN BASE avec les droits de l'administrateur (journal
- * d'audit, tâches, journal des envois). Rien n'est écrit, rien n'est envoyé.
+ * d'audit, tâches, demandes ; « déjà partie ? » par la fonction dédiée, car le
+ * journal des envois ne se lit par aucun client). Rien n'est écrit, rien n'est
+ * envoyé.
  * Aucune donnée personnelle ne sort : l'écran ne reçoit que le type, la date
  * et le bien.
  */
@@ -111,23 +113,19 @@ export async function lireCandidatsAuRattrapage(supabase: SupabaseClient, mainte
       if (v.interest_id) faits.push({ type: "rendez_vous", interestId: v.interest_id, le: v.created_at });
     }
 
-    // Ce qui est déjà parti, quelle que soit sa date.
+    /* Ce qui est déjà parti, quelle que soit sa date. Le journal des envois
+       n'est lisible par AUCUN client (pas de droit de lecture de table, relevé
+       en production le 29/11/2026) : on le demande, identifiant par
+       identifiant, à la fonction qui ne rend qu'un booléen. Une réponse
+       impossible arrête tout : un aperçu qui montrerait des conversions déjà
+       parties pousserait à les renvoyer. Le volume est minuscule (quelques
+       faits sur une semaine). */
     const identifiants = [...new Set(faits.map(identifiantDuFait))];
     const dejaEnvoyes = new Set<string>();
-    for (let i = 0; i < identifiants.length; i += 200) {
-      const lot = identifiants.slice(i, i + 200);
-      const lus = await toutLire<{ id: string; event_id: string }>(
-        (a, z) =>
-          supabase
-            .from("meta_conversion_log")
-            .select("id, event_id")
-            .eq("resultat", "envoyee")
-            .in("event_id", lot)
-            .order("id")
-            .range(a, z),
-        "rattrapage, journal des envois",
-      );
-      for (const l of lus) dejaEnvoyes.add(l.event_id);
+    for (const id of identifiants) {
+      const { data, error } = await supabase.rpc("crm_meta_conversion_deja_envoyee", { p_event_id: id });
+      if (error) throw new Error("question « déjà partie ? » sans réponse");
+      if (data === true) dejaEnvoyes.add(id);
     }
 
     const candidats = candidatsAuRattrapage(faits, dejaEnvoyes, maintenant);

@@ -136,8 +136,13 @@ devra réutiliser ces mêmes identifiants pour que Meta dédoublonne.
 
 `meta_conversion_log` garde le résultat de chaque envoi : `envoyee`, ou le
 motif — `non_configure`, `hors_production`, `deja_envoyee`,
-`sans_correspondance`, `refus`, `erreur`. Il se lit par l'encadrement ; il ne
-s'écrit que par `crm_meta_conversion_log`.
+`sans_correspondance`, `refus`, `erreur`, `simulee`. **Aucun client ne le lit
+directement** : en production, le rôle `authenticated` n'a pas le droit de
+lecture de la table (la politique de lecture existe, sans effet sans ce
+droit). Il se lit par l'éditeur SQL de Supabase, et l'application ne lui pose
+que des questions par des fonctions qui rendent un booléen
+(`crm_meta_conversion_deja_envoyee`, `crm_meta_conversion_deja_simulee`). Il
+ne s'écrit que par `crm_meta_conversion_log`.
 
 **Il n'est plus ouvert au public** (28/11/2026). La fonction était exécutable
 sans compte, donc n'importe qui pouvait y écrire. Le dépôt public du
@@ -167,8 +172,9 @@ l'administrateur, en deux gestes :
 1. **« Voir ce qui partirait »** : n'envoie rien. La liste des faits du CRM de
    la fenêtre (7 jours moins une heure de marge) — entrées en discussion et en
    visite planifiée lues au journal d'audit, visites inscrites à l'agenda —
-   qui n'ont pas de ligne `envoyee` au journal des envois. Le type, la date et
-   le bien ; aucune donnée personnelle.
+   dont la conversion n'est pas déjà partie (la question est posée à
+   `crm_meta_conversion_deja_envoyee`, identifiant par identifiant). Le type,
+   la date et le bien ; aucune donnée personnelle.
 2. **L'envoi**, seulement après la case « Victor a donné son feu vert » : le
    serveur recalcule la liste, et n'envoie rien si elle a changé depuis
    l'aperçu. Chaque conversion part avec **l'heure réelle du fait** et le

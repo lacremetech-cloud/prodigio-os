@@ -126,4 +126,17 @@ describe("le journal des conversions", () => {
     expect(essai).toContain("'simulee'");
     expect(essai).toContain("revoke all on function public.crm_meta_conversion_deja_simulee(text) from public, anon");
   });
+
+  it("aucun code de l'application ne lit le journal directement : aucun client n'en a le droit en production", () => {
+    /* Relevé à la recette du 29/11/2026 : `authenticated` n'a pas le droit de
+       lecture de `meta_conversion_log` en production. Une lecture directe
+       échoue donc chez le client ; on passe par les fonctions qui rendent un
+       booléen. En local, les droits par défaut la laisseraient passer : seul
+       ce test l'attrape avant la production. */
+    const fichiers = (readdirSync("src", { recursive: true }) as string[])
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f))
+      .map((f) => join("src", f));
+    const lecteurs = fichiers.filter((f) => /from\(\s*["']meta_conversion_log["']\s*\)/.test(readFileSync(f, "utf8")));
+    expect(lecteurs).toEqual([]);
+  });
 });
