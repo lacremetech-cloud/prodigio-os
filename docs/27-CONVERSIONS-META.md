@@ -24,6 +24,35 @@ la base a écrit (l'étape avant et après, la visite réellement inscrite), pas
 seul choix fait à l'écran. Sans bien précis (« Général »), la conversion se
 rattache à la demande la plus récente de la personne.
 
+## Les nouveaux signaux de l'étape 4 — EN ESSAI
+
+Décidés par Victor le 28/11/2026 (noms validés le même jour). **En essai,
+rien ne part chez Meta** : le journal note ce qui serait parti (`simulee`), ou
+pourquoi cela ne partirait pas (`hors_production`, `sans_correspondance`,
+`deja_envoyee`).
+
+| Ce qu'on suit | Événement | Déclencheur réel | Identifiant | Interrupteur |
+| --- | --- | --- | --- | --- |
+| Qualifié | `LeadQualifie` | la personne devient « qualifié » ou « gros potentiel » (panneau, ancien traitement, qualification) | `leadqualifie-<demande>` | `META_CAPI_SIGNAUX` |
+| R1 planifié | `Contact` | le dossier entre en « R1 planifié » (Kanban, panneau) | `contact-<demande>` | `META_CAPI_SIGNAUX` |
+| Offre | `SubmitApplication` | une offre est enregistrée (la demande du bien de l'offre) | `offre-<demande>` | `META_CAPI_SIGNAUX` |
+| Paliers de budget | `LeadBudgetAuMoins500k`, `…1M`, `…2M`, `…3M` | au dépôt, un par palier que la réponse **déclarée** atteint (cumulatifs) | `<palier>-<demande>` | `META_CAPI_PALIERS` |
+
+- **Chaque signal ne s'essaie qu'une fois** par demande (`crm_meta_conversion_deja_simulee`) ;
+  un essai ne compte pas comme un envoi : au passage à l'envoi réel, il partira.
+  En essai, un signal déjà essayé **n'écrit rien** (une ligne `deja_envoyee`
+  se lirait comme un envoi) : sa première ligne `simulee` suffit.
+- **Aucun montant ne part**, jamais : un palier porte son nom, qui dit ce qu'il
+  est, et le bien, comme les autres conversions. `LeadQualifie` ne porte ni
+  montant ni réponse de budget.
+- **Les interrupteurs** se posent dans Vercel, par Victor lui-même : seule la
+  valeur `envoi` envoie vraiment — les espaces autour sont ignorés, la casse
+  non (« Envoi » garde l'essai) ; toute autre valeur, ou l'absence, garde
+  l'essai. `/api/health` dit l'état des deux (`signaux_meta` : « essai » ou
+  « envoi »). `META_CAPI_PALIERS=envoi` n'est posé **qu'aux trois
+  conditions** de la section suivante. Pour tous les signaux, la mention du
+  formulaire doit d'abord être corrigée et validée (dernière section).
+
 ## Pourquoi côté serveur
 
 Les bloqueurs, le refus des cookies tiers et iOS font disparaître une part
@@ -107,8 +136,13 @@ devra réutiliser ces mêmes identifiants pour que Meta dédoublonne.
 
 `meta_conversion_log` garde le résultat de chaque envoi : `envoyee`, ou le
 motif — `non_configure`, `hors_production`, `deja_envoyee`,
-`sans_correspondance`, `refus`, `erreur`. Il se lit par l'encadrement ; il ne
-s'écrit que par `crm_meta_conversion_log`.
+`sans_correspondance`, `refus`, `erreur`, `simulee`. **Aucun client ne le lit
+directement** : en production, le rôle `authenticated` n'a pas le droit de
+lecture de la table (la politique de lecture existe, sans effet sans ce
+droit). Il se lit par l'éditeur SQL de Supabase, et l'application ne lui pose
+que des questions par des fonctions qui rendent un booléen
+(`crm_meta_conversion_deja_envoyee`, `crm_meta_conversion_deja_simulee`). Il
+ne s'écrit que par `crm_meta_conversion_log`.
 
 **Il n'est plus ouvert au public** (28/11/2026). La fonction était exécutable
 sans compte, donc n'importe qui pouvait y écrire. Le dépôt public du
@@ -124,6 +158,33 @@ rien écrire — surtout pas une fausse conversion « partie », que la question
 semaine par semaine, les faits du CRM (demandes, entrées en discussion,
 entrées en visite et visites inscrites) en face du journal. Recette locale :
 `scripts/conversions-meta.sql`.
+
+## Le rattrapage des 7 derniers jours
+
+Jusqu'au 28/11/2026, le panneau « Enregistrer et suivant » n'envoyait rien :
+des entrées « en discussion » et « visite planifiée » n'ont jamais été
+signalées. Meta n'accepte un événement que s'il a moins de 7 jours ; au-delà,
+c'est perdu.
+
+**Pilotage pub → Meta Ads → « Rattrapage des conversions »**, réservé à
+l'administrateur, en deux gestes :
+
+1. **« Voir ce qui partirait »** : n'envoie rien. La liste des faits du CRM de
+   la fenêtre (7 jours moins une heure de marge) — entrées en discussion et en
+   visite planifiée lues au journal d'audit, visites inscrites à l'agenda —
+   dont la conversion n'est pas déjà partie (la question est posée à
+   `crm_meta_conversion_deja_envoyee`, identifiant par identifiant). Le type,
+   la date et le bien ; aucune donnée personnelle.
+2. **L'envoi**, seulement après la case « Victor a donné son feu vert » : le
+   serveur recalcule la liste, et n'envoie rien si elle a changé depuis
+   l'aperçu. Chaque conversion part avec **l'heure réelle du fait** et le
+   **même identifiant qu'à l'ordinaire** (`qualifie-<demande>`,
+   `visite-<demande>-<jour du fait>`) : Meta dédoublonne, et le serveur
+   vérifie d'abord qu'elle n'est pas déjà partie. Sans bien précis, la demande
+   la plus récente de la personne au moment du fait. Tout s'écrit au journal.
+
+Seules `CompleteRegistration` et `Schedule` se rattrapent : aucun des nouveaux
+signaux (en essai), et les `Lead` manquants sont plus anciens que 7 jours.
 
 ## Une mesure ne casse jamais le métier
 
@@ -163,7 +224,8 @@ D'où trois règles, pour l'étape 4 et après :
   juriste (ci-dessous), puis son feu vert explicite pour le premier envoi
   (docs/05, n° 46). Validé par Victor le 28/11/2026, avec les noms
   `LeadBudgetAuMoins500k`, `LeadBudgetAuMoins1M`, `LeadBudgetAuMoins2M` et
-  `LeadBudgetAuMoins3M`.
+  `LeadBudgetAuMoins3M` ; construits en essai (interrupteur
+  `META_CAPI_PALIERS`, section précédente).
 - **« A un projet » n'est pas un critère neutre** tant qu'il est tiré de la
   question du budget : toutes les réponses « oui » sont des tranches qui
   commencent à 500 000 €. Victor a choisi le 28/11/2026 de ne pas séparer la
