@@ -1,7 +1,8 @@
 # Conversions Meta (API de conversions)
 
-Trois conversions remontent vers Meta, émises **depuis le serveur**, au moment
-du fait métier :
+Trois conversions ordinaires remontent vers Meta, émises **depuis le
+serveur**, au moment du fait métier ; les signaux de l'étape 4 s'y ajoutent
+(section suivante) :
 
 | Ce qu'on suit            | Événement Meta         | Déclencheur réel                               |
 | ------------------------ | ---------------------- | ---------------------------------------------- |
@@ -24,12 +25,23 @@ la base a écrit (l'étape avant et après, la visite réellement inscrite), pas
 seul choix fait à l'écran. Sans bien précis (« Général »), la conversion se
 rattache à la demande la plus récente de la personne.
 
-## Les nouveaux signaux de l'étape 4 — EN ESSAI
+## Les nouveaux signaux de l'étape 4
 
-Décidés par Victor le 28/11/2026 (noms validés le même jour). **En essai,
-rien ne part chez Meta** : le journal note ce qui serait parti (`simulee`), ou
-pourquoi cela ne partirait pas (`hors_production`, `sans_correspondance`,
-`deja_envoyee`).
+Décidés par Victor le 28/11/2026 (noms validés le même jour), construits en
+essai. **En essai, rien ne part chez Meta** : le journal note ce qui serait
+parti (`simulee`), ou pourquoi cela ne partirait pas (`hors_production`,
+`sans_correspondance`, `deja_envoyee`).
+
+**État en production :**
+
+- `LeadQualifie`, `Contact` et `SubmitApplication` : **envoi réel depuis le
+  29/11/2026 à 13 h 17** (`META_CAPI_SIGNAUX=envoi`, en Production seulement).
+  Victor l'a décidé le même jour à 13 h 00 (« le texte validé suffit »). À sa
+  demande, la session de l'iMac a posé la variable et lancé le redéploiement
+  de la production, du même code ; Victor a fait lui-même la vérification
+  d'identité demandée par Vercel.
+- Paliers de budget : **toujours en essai** (`META_CAPI_PALIERS` n'est pas
+  posé), jusqu'aux trois conditions de la section suivante.
 
 | Ce qu'on suit | Événement | Déclencheur réel | Identifiant | Interrupteur |
 | --- | --- | --- | --- | --- |
@@ -53,6 +65,12 @@ pourquoi cela ne partirait pas (`hors_production`, `sans_correspondance`,
   conditions** de la section suivante. Pour tous les signaux, la mention du
   formulaire vient d'abord : corrigée et validée le 29/11/2026 (dernière
   section).
+- **Un interrupteur ne vaut qu'après un redéploiement**, et la Skew Protection
+  (1 jour, dernière section) sert encore l'ancien déploiement aux onglets
+  ouverts avant. Un onglet du CRM ouvert avant le changement écrit donc
+  `simulee` sans rien envoyer, et rien ne relance ensuite ces signaux. Après
+  chaque changement d'interrupteur, faire recharger la page du CRM à
+  l'équipe.
 
 ## Pourquoi côté serveur
 
@@ -191,8 +209,10 @@ l'administrateur, en deux gestes :
    vérifie d'abord qu'elle n'est pas déjà partie. Sans bien précis, la demande
    la plus récente de la personne au moment du fait. Tout s'écrit au journal.
 
-Seules `CompleteRegistration` et `Schedule` se rattrapent : aucun des nouveaux
-signaux (en essai), et les `Lead` manquants sont plus anciens que 7 jours.
+Seules `CompleteRegistration` et `Schedule` se rattrapent, et les `Lead`
+manquants sont plus anciens que 7 jours. Les trois signaux du CRM ne partent
+que des gestes faits depuis leur passage à l'envoi (29/11/2026, 13 h 17) ;
+les paliers ne partent pas tant qu'ils sont en essai.
 
 **Fait le 29/11/2026**, en production, sur le feu vert de Victor : l'aperçu
 suivant ne montrait plus rien à rattraper.
@@ -292,6 +312,28 @@ et sa version, suffixée par la langue : `buyer-universal-v2-2026-11-fr` ou
 gardait le texte français et la version `buyer-universal-v1-2026-09`, sans
 langue : pour ces demandes, la preuve ne dit pas dans quelle langue la mention
 a été lue.
+
+**Un onglet resté ouvert pendant une mise en ligne.** Le texte et sa version
+sont posés par le serveur (`buildUniversalPayload`), pas par le navigateur :
+un onglet ouvert avant un changement de mention, qui envoie sa demande après,
+pourrait faire enregistrer un texte que la personne n'a pas lu. La
+**Skew Protection** de Vercel règle ce cas. Elle était déjà active sur le
+projet, avec une durée maximale de 12 heures (constaté dans Vercel le
+29/11/2026 à 12 h 17, sans aucun événement de modification au journal
+d'activité du projet). Victor l'a fixée à **1 jour** le même jour, à
+12 h 24, après quatre minutes à 30 jours : avec 30 jours, un onglet du CRM
+laissé ouvert aurait gardé l'ancien code, donc sans les réparations, jusqu'à
+son rechargement. La durée se compte depuis la création de chaque
+déploiement. Pendant ce jour, l'onglet ancien envoie sa demande à son propre
+déploiement, qui enregistre le texte qu'il affichait. Au-delà, il parle au
+déploiement du moment. Si l'identifiant de l'action n'a pas changé (clé de
+construction gardée 14 jours dans le cache de construction, ou fixée par
+`NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`), la demande est acceptée et la preuve
+dit le nouveau texte. Sinon, elle est refusée (erreur serveur à l'écran) et la
+personne recharge la page. À chaque changement de mention : vérifier que la
+protection est toujours active. Une preuve indépendante du déploiement, où le
+formulaire enverrait la version affichée, n'a pas été retenue le 29/11/2026 :
+la protection suffit.
 
 **Restent ouverts** (questions de la fiche que le texte ne règle pas) :
 
