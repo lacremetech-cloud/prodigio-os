@@ -3020,3 +3020,40 @@
 .crm-nav-item:hover .crm-nav-item__externe {
   color: var(--crm-text-dim);
 }
+
+/* ── D'où vient le numéro ──────────────────────────────
+   Une pastille devant les trois boutons de contact. Le drapeau NE REMPLACE
+   JAMAIS le code pays : Windows ne dessine pas les drapeaux Unicode, il
+   affiche les deux lettres — et sur ces postes-là, c'est le code à côté qui
+   porte l'information. */
+.crm-origine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--crm-line-hover);
+  background: var(--crm-panel);
+  color: var(--crm-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.crm-origine__drapeau {
+  font-size: 15px;
+  line-height: 1;
+}
+/* L'étranger se remarque : c'est tout l'intérêt de la pastille. */
+.crm-origine--etranger {
+  border-color: color-mix(in srgb, var(--crm-azur) 48%, transparent);
+  background: color-mix(in srgb, var(--crm-azur) 12%, var(--crm-panel));
+  color: var(--crm-text);
+}
+/* Un numéro qui ne correspond à rien se signale AVANT qu'on le compose. */
+.crm-origine--faux {
+  border-color: color-mix(in srgb, var(--crm-rouge, #c0392b) 50%, transparent);
+  background: color-mix(in srgb, var(--crm-rouge, #c0392b) 12%, var(--crm-panel));
+  color: var(--crm-text);
+}

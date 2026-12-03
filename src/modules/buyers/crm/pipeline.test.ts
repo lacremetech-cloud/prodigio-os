@@ -38,6 +38,8 @@ const card = (over: Partial<BuyerKanbanCard> = {}): BuyerKanbanCard => ({
   noNextAction: false,
   newInterest: false,
   phoneMasked: null,
+  paysDuNumero: null,
+  numeroValide: true,
   ...over,
 });
 

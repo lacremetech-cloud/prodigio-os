@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
+import { etatDuNumero } from "@/modules/mandates/funnel/normalize";
 import { getMembersMap, memberDisplayName, type MemberInfo } from "@/modules/crm/data/queries";
 import { budgetEffectif, libelleBudget } from "./budget";
 import type { BuyerKanbanCard } from "./pipeline";
@@ -72,6 +73,15 @@ export interface BuyerListItem {
   whatsappMessage: string | null;
   emailMasked: string | null;
   phoneMasked: string | null;
+  /**
+   * D'OU VIENT LE NUMERO, deduit de l'indicatif cote serveur.
+   * Le masquage est tout-ou-rien : l'indicatif n'y survit pas, le navigateur
+   * ne peut donc rien en deduire. `null` = indicatif partage ou numero
+   * invalide ; `numeroValide` separe les deux.
+   */
+  paysDuNumero: string | null;
+  /** Faux = le numero ne correspond a rien. A signaler AVANT l'appel. */
+  numeroValide: boolean;
   city: string | null;
   interestPropertyIds: string[];
   /** Les projets de la personne, avec l'identifiant de manifestation. */
@@ -389,6 +399,17 @@ export async function loadBuyerList(
       // pour un rôle non autorisé.
       emailMasked: maskContactValue(contact?.email ?? null, canViewContacts),
       phoneMasked: maskContactValue(contact?.phone ?? null, canViewContacts),
+      /* Le pays se lit sur le numero REEL, jamais sur sa version masquee, et
+         il suit la meme autorisation : un role qui n'a pas le droit de voir
+         la coordonnee n'a pas davantage a savoir d'ou elle vient. */
+      ...(() => {
+        if (!canViewContacts) return { paysDuNumero: null, numeroValide: true };
+        const etat = etatDuNumero(contact?.phone ?? null);
+        return {
+          paysDuNumero: etat.valide ? etat.pays : null,
+          numeroValide: etat.valide || !contact?.phone,
+        };
+      })(),
       interestPropertyIds: tousBiens,
       assignees,
       budgetMinCents: criteriaByProfile.get(profile.id)?.budget_min_cents ?? null,
@@ -545,6 +566,15 @@ export interface BuyerInboxRow {
   whatsappMessage: string | null;
   emailMasked: string | null;
   phoneMasked: string | null;
+  /**
+   * D'OU VIENT LE NUMERO, deduit de l'indicatif cote serveur.
+   * Le masquage est tout-ou-rien : l'indicatif n'y survit pas, le navigateur
+   * ne peut donc rien en deduire. `null` = indicatif partage ou numero
+   * invalide ; `numeroValide` separe les deux.
+   */
+  paysDuNumero: string | null;
+  /** Faux = le numero ne correspond a rien. A signaler AVANT l'appel. */
+  numeroValide: boolean;
   city: string | null;
   stage: string;
   qualificationStatus: string;
@@ -600,6 +630,8 @@ export function toInboxRow(item: BuyerListItem): BuyerInboxRow {
     name: item.name,
     emailMasked: item.emailMasked,
     phoneMasked: item.phoneMasked,
+    paysDuNumero: item.paysDuNumero,
+    numeroValide: item.numeroValide,
     city: item.city,
     stage: item.stage,
     qualificationStatus: item.profile.qualification_status,
@@ -658,6 +690,8 @@ export function toKanbanCard(item: BuyerListItem, qualificationLabel: string): B
     noNextAction: item.noNextAction,
     newInterest: item.newInterest,
     phoneMasked: item.phoneMasked,
+    paysDuNumero: item.paysDuNumero,
+    numeroValide: item.numeroValide,
     /* Les faits que la carte affiche. Ils sortent du MEME `item` que la
        ligne de liste : aucune requete de plus, et aucun risque que la carte
        et la fiche racontent deux histoires. */

@@ -43,6 +43,19 @@ export interface BuyerKanbanCard {
   noNextAction: boolean;
   newInterest: boolean;
   phoneMasked: string | null;
+  /**
+   * D'OU VIENT LE NUMERO, deduit de l'indicatif cote serveur.
+   *
+   * Le masquage est tout-ou-rien (« •••• masqué ») : l'indicatif n'y survit
+   * pas, le navigateur ne peut donc rien en deduire. Et calculer ici evite
+   * d'embarquer libphonenumber-js dans le client pour une pastille.
+   *
+   * `null` a deux sens, que `numeroValide` separe : indicatif partage, ou
+   * numero invalide.
+   */
+  paysDuNumero: string | null;
+  /** Faux = le numero ne correspond a rien d'attribuable. A signaler AVANT l'appel. */
+  numeroValide: boolean;
 
   /* ------------------------------------------------------------------
      CE QUE LA CARTE DESSINE, ET RIEN DE PLUS.

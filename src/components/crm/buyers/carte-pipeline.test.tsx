@@ -31,6 +31,8 @@ const row: BuyerInboxRow = {
   name: "Rayyan Test",
   emailMasked: "rayyan@example.test",
   phoneMasked: "+33625773592",
+  paysDuNumero: null,
+  numeroValide: true,
   city: "Cassis",
   stage: "pas_interesse",
   qualificationStatus: "non_qualifie",
@@ -97,6 +99,8 @@ const card: BuyerKanbanCard = {
   noNextAction: true,
   newInterest: true,
   phoneMasked: row.phoneMasked,
+  paysDuNumero: row.paysDuNumero,
+  numeroValide: row.numeroValide,
 };
 
 /**

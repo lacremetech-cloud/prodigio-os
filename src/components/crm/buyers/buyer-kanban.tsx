@@ -865,6 +865,8 @@ function Card({
 
           <ContactRapide
             numero={card.phoneMasked}
+            paysDuNumero={card.paysDuNumero}
+            numeroValide={card.numeroValide}
             email={card.emailMasked}
             messageWhatsApp={card.whatsappMessage}
             prenom={card.firstName}

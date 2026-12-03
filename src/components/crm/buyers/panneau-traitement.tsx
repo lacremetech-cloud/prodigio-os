@@ -429,6 +429,8 @@ export function PanneauTraitement({
             ne doit jamais se mériter par un défilement. */}
         <ContactRapide
           numero={row.phoneMasked}
+          paysDuNumero={row.paysDuNumero}
+          numeroValide={row.numeroValide}
           email={row.emailMasked}
           messageWhatsApp={row.whatsappMessage}
           prenom={row.firstName}

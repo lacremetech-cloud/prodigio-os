@@ -54,6 +54,8 @@ const dossier = (over: Partial<BuyerInboxRow> = {}): BuyerInboxRow => ({
   name: "Rose Philippi",
   emailMasked: "rose@example.test",
   phoneMasked: "+33612345678",
+  paysDuNumero: null,
+  numeroValide: true,
   city: "Cassis",
   stage: "a_contacter",
   qualificationStatus: "non_qualifie",
@@ -152,6 +154,8 @@ describe("2. Le même panneau sur le pipeline", () => {
     noNextAction: r.noNextAction,
     newInterest: r.newInterest,
     phoneMasked: r.phoneMasked,
+    paysDuNumero: null,
+    numeroValide: true,
   }));
 
   it("cliquer une carte ouvre le panneau SANS quitter le pipeline", async () => {

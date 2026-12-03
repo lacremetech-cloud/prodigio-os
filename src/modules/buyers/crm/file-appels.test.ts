@@ -16,6 +16,8 @@ function ligne(over: Partial<BuyerInboxRow> = {}): BuyerInboxRow {
     name: "Camille Durand",
     emailMasked: "c@example.test",
     phoneMasked: "+33612345678",
+    paysDuNumero: null,
+    numeroValide: true,
     city: "Cassis",
     properties: [{ id: "prop-1", label: "Villa Verdun" }],
     projets: [{ interestId: "int-1", label: "Villa Verdun" }],

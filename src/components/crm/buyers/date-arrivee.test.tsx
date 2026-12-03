@@ -23,6 +23,8 @@ const dossier = (over: Partial<BuyerInboxRow> = {}): BuyerInboxRow => ({
   name: "Marie Line Simmerling",
   emailMasked: "ml@example.test",
   phoneMasked: "+33664629497",
+  paysDuNumero: null,
+  numeroValide: true,
   city: "Cassis",
   stage: "a_contacter",
   qualificationStatus: "non_qualifie",

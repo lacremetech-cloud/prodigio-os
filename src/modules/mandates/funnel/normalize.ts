@@ -101,3 +101,59 @@ export function normalizePostalCode(
   const value = input.replace(/\s+/g, " ").trim().toUpperCase();
   return value.length === 0 ? null : value.slice(0, 16);
 }
+
+/**
+ * LE PAYS D'UN NUMÉRO, DÉDUIT DU NUMÉRO LUI-MÊME.
+ *
+ * `libphonenumber-js` lit l'indicatif et rend le code ISO du pays. On ne
+ * maintient donc aucune table d'indicatifs : elle serait fausse le jour où un
+ * pays en ajoute un, et elle ne saurait pas distinguer les pays qui partagent
+ * le même (+1 aux États-Unis et au Canada, +7 en Russie et au Kazakhstan).
+ *
+ * Renvoie `null` dans deux cas qu'il ne faut pas confondre, et que
+ * `etatDuNumero` sépare : le numéro est invalide, ou il est valide mais son
+ * indicatif est partagé et la bibliothèque ne tranche pas.
+ */
+export function paysDuNumero(
+  input: string | null | undefined,
+  country: string | null | undefined = DEFAULT_PHONE_COUNTRY,
+): CountryCode | null {
+  if (!input) return null;
+  const trimmed = input.trim();
+  if (trimmed.length === 0) return null;
+  const parsed = parsePhoneNumberFromString(trimmed, resolvePhoneCountry(country));
+  if (!parsed || !parsed.isValid()) return null;
+  return parsed.country ?? null;
+}
+
+/** Ce qu'on sait d'un numéro, pour l'afficher sans mentir. */
+export type EtatDuNumero =
+  /** Valide, et on sait d'où il vient. */
+  | { readonly valide: true; readonly pays: CountryCode; readonly indicatif: string }
+  /** Valide, mais l'indicatif est partagé : on montre l'indicatif, pas un drapeau. */
+  | { readonly valide: true; readonly pays: null; readonly indicatif: string }
+  /** Ne correspond à aucun numéro attribuable. */
+  | { readonly valide: false };
+
+/**
+ * L'état d'un numéro en une passe.
+ *
+ * Le formulaire rejette déjà les numéros invalides à la saisie : les numéros
+ * en base sont donc tous valides aujourd'hui. Ce contrôle sert aux entrées qui
+ * n'empruntent pas le formulaire — import, reprise, saisie manuelle — et il
+ * évite d'afficher un drapeau déduit d'un numéro qui n'en est pas un.
+ */
+export function etatDuNumero(
+  input: string | null | undefined,
+  country: string | null | undefined = DEFAULT_PHONE_COUNTRY,
+): EtatDuNumero {
+  if (!input) return { valide: false };
+  const trimmed = input.trim();
+  if (trimmed.length === 0) return { valide: false };
+  const parsed = parsePhoneNumberFromString(trimmed, resolvePhoneCountry(country));
+  if (!parsed || !parsed.isValid()) return { valide: false };
+  const indicatif = `+${parsed.countryCallingCode}`;
+  return parsed.country
+    ? { valide: true, pays: parsed.country, indicatif }
+    : { valide: true, pays: null, indicatif };
+}

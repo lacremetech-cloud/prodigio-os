@@ -945,6 +945,8 @@ function BuyerRow({
         {appelable || row.emailMasked ? (
           <ContactRapide
             numero={appelable}
+            paysDuNumero={row.paysDuNumero}
+            numeroValide={row.numeroValide}
             email={
               row.emailMasked && row.emailMasked.includes("@") && !row.emailMasked.includes("•")
                 ? row.emailMasked
