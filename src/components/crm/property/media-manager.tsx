@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { reduireImage } from "@/modules/crm/reduire-image";
 import {
   deletePropertyMediaAction,
   getPropertyAssetSignedUrlAction,
@@ -59,13 +60,18 @@ export function MediaManager({
             e.preventDefault();
             const file = fileRef.current?.files?.[0];
             if (!file) return;
-            const fd = new FormData();
-            fd.set("propertyId", propertyId);
-            fd.set("kind", kind);
-            if (title.trim()) fd.set("title", title.trim());
-            fd.set("file", file);
             run(
-              () => uploadPropertyMediaAction(fd),
+              /* La photographie est reduite AVANT l'envoi : une action serveur
+                 n'accepte que 4 Mo, et un fichier de reflex en fait dix. Sans
+                 cela, l'envoi partait pour revenir en 413. */
+              async () => {
+                const fd = new FormData();
+                fd.set("propertyId", propertyId);
+                fd.set("kind", kind);
+                if (title.trim()) fd.set("title", title.trim());
+                fd.set("file", await reduireImage(file));
+                return uploadPropertyMediaAction(fd);
+              },
               () => {
                 if (fileRef.current) fileRef.current.value = "";
                 setTitle("");

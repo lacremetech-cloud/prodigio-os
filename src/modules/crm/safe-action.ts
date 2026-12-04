@@ -50,6 +50,14 @@ export const ACTION_NETWORK_MESSAGE =
   "Le serveur n'a pas répondu — rien n'a été modifié. Votre saisie est conservée : vérifiez votre connexion et réessayez.";
 
 /**
+ * Fichier trop lourd. Le message par defaut disait « reessayez dans un
+ * instant » : conseil inutile, puisque le meme fichier echouera toujours.
+ * Celui-ci nomme la cause et donne la seule issue.
+ */
+export const ACTION_TOO_LARGE_MESSAGE =
+  "Le fichier est trop lourd pour être envoyé — rien n'a été modifié. Réduisez-le (4 Mo au maximum) puis recommencez.";
+
+/**
  * Digests utilisés par Next.js pour son contrôle de flux. Ce ne sont pas des
  * erreurs applicatives : les intercepter casserait la redirection et le 404.
  */
@@ -84,6 +92,11 @@ export function describeActionFailure(cause: unknown): ActionFailure {
   // Build remplacé : l'identifiant d'action envoyé n'existe plus côté serveur.
   if (/Failed to find Server Action|older or newer deployment/i.test(message)) {
     return { ok: false, error: ACTION_STALE_BUILD_MESSAGE, requiresReload: true };
+  }
+
+  // Corps trop volumineux : reessayer a l'identique ne changera rien.
+  if (/Body exceeded|413|too large|PayloadTooLarge|entity too large/i.test(message)) {
+    return { ok: false, error: ACTION_TOO_LARGE_MESSAGE };
   }
 
   // Échec de transport : la requête n'a pas abouti.

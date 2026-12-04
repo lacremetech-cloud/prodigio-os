@@ -3,6 +3,24 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   experimental: {
     /**
+     * LE PLAFOND DE CORPS DES ACTIONS SERVEUR.
+     *
+     * Next limite par defaut le corps d'une action serveur a 1 Mo. L'envoi
+     * d'une photo de bien passe par `uploadPropertyMediaAction`, qui est une
+     * action serveur : toute photographie de reflex — dix megaoctets pour
+     * celles de Parc Ducup — etait refusee en 413 « Body exceeded 1 MB
+     * limit », et l'interface n'affichait que « L'enregistrement n'a pas
+     * abouti », sans jamais dire que le fichier etait trop lourd.
+     *
+     * 4 Mo, et pas plus : au-dela, c'est la limite de charge utile des
+     * fonctions Vercel (4,5 Mo) qui refuserait, et l'erreur reviendrait sans
+     * qu'on puisse rien y faire ici. Les photos sont de toute facon reduites
+     * dans le navigateur avant l'envoi — ce plafond n'est qu'un garde-fou.
+     */
+    serverActions: {
+      bodySizeLimit: "4mb",
+    },
+    /**
      * LE CACHE DE NAVIGATION DU ROUTEUR.
      *
      * Par défaut, Next ne garde RIEN d'une page dynamique côté navigateur :
