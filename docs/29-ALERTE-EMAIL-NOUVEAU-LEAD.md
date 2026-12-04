@@ -19,6 +19,11 @@ commercial des Airelles ne reçoit donc rien de Cassis, et l'inverse.
 |---|---|---|
 | Alerte interne Cassis | Villa Verdun, Villa Jean Jaurès | `adelombares@kprojects.fr`, `casteljc69@gmail.com`, `orofino.nicolas@gmail.com` |
 | Alerte interne Les Airelles | Les Airelles aux 2 Alpes | `adelombares@kprojects.fr`, `casteljc69@gmail.com`, `edouard.rowlandson@cimalpes.com`, `lilwen.bergamelli@cimalpes.com` |
+| Alerte interne Parc Ducup | Parc Ducup Perpignan | `thibautrazeyre@gmail.com`, `adelombares@kprojects.fr`, `casteljc69@gmail.com` |
+
+La branche Cassis était écrite « tout sauf Les Airelles » : un lead de Perpignan
+y tombait donc, et réveillait l'équipe de Cassis. Elle exclut maintenant les
+deux biens nommément.
 
 ⚠️ **CES LISTES SONT ÉCRITES DANS MAKE, PAS DANS LE CRM.** Le récapitulatif de
 8 h 30 / 13 h / 17 h 30, lui, déduit ses destinataires de qui suit le bien
@@ -26,6 +31,30 @@ commercial des Airelles ne reçoit donc rien de Cassis, et l'inverse.
 instantanée n'a pas encore cette mécanique, donc **ajouter ou retirer quelqu'un
 demande les deux gestes** — le CRM pour le récapitulatif, le scénario `9990198`
 pour l'instantané. Les deux listes devront un jour venir de la base.
+
+## Le premier contact à l'acquéreur
+
+Une seconde famille de branches appelle, par bien, un sous-scénario qui écrit
+AU PROSPECT. Celui-là part de la connexion `contact@prodigio.fr` (id 14723864)
+et porte un **Reply-To à deux adresses** : le commercial du bien, et
+`contact@prodigio.fr`. Une réponse atteint donc les deux, et rien ne se perd si
+l'un est absent.
+
+| Bien | Sous-scénario | Signé par | Reply-To |
+|---|---|---|---|
+| Villa Verdun, Jean Jaurès | `10034711` | — | — |
+| Les Airelles | `10117802` | Édouard Rowlandson | `edouard.rowlandson@cimalpes.com`, `contact@prodigio.fr` |
+| Parc Ducup | `10288656` | Thibaut Razeyre | `thibautrazeyre@gmail.com`, `contact@prodigio.fr` |
+
+Chaque sous-scénario tient sa propre réserve anti-doublon (`JCAN IMMO` 200888,
+`Les Airelles` 206909, `Parc Ducup` 218110), clé = `sha256` de l'adresse : un
+prospect ne reçoit jamais deux fois le premier contact d'un même bien.
+
+⚠️ **Le Parc Ducup est branché mais MUET.** Le routeur lui passe un
+`brochure_url` VIDE, et le sous-scénario exige `https://` avant d'envoyer :
+tant que le site n'est pas en ligne, aucun e-mail ne part — plutôt qu'un
+e-mail portant un lien mort. Mettre l'adresse de la brochure dans le module 12
+du routeur suffit à l'allumer.
 
 Lilwen Bergamelli (Cimalpes, elle rappelle les leads des Airelles avec Édouard)
 a été ajoutée à la branche Airelles le 4 décembre 2026. Elle n'a **pas** de
