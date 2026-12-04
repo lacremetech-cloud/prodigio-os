@@ -3026,34 +3026,40 @@
    JAMAIS le code pays : Windows ne dessine pas les drapeaux Unicode, il
    affiche les deux lettres — et sur ces postes-là, c'est le code à côté qui
    porte l'information. */
+/* ---- L'origine du numéro, À CÔTÉ DU NOM -----------------------------------
+   Le drapeau se lit en même temps que le nom, sans chrome autour : aucune
+   bordure, aucun fond, rien qui concurrence le nom qu'il accompagne. Il
+   s'aligne sur le texte plutôt que sur sa boîte — un emoji posé sur la ligne
+   de base remonte visuellement d'un pixel. */
 .crm-origine {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 40px;
-  padding: 0 9px;
-  border-radius: 8px;
-  border: 1px solid var(--crm-line-hover);
-  background: var(--crm-panel);
-  color: var(--crm-text-dim);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-.crm-origine__drapeau {
+  flex: none;
+  margin-left: 6px;
   font-size: 15px;
   line-height: 1;
+  vertical-align: -1px;
+  white-space: nowrap;
 }
-/* L'étranger se remarque : c'est tout l'intérêt de la pastille. */
+/* L'ÉTRANGER SE REMARQUE, et c'est tout l'intérêt : un carré azur très pâle
+   derrière le drapeau. Le tricolore français, lui, n'a pas de fond — sur une
+   liste où sept dossiers sur dix sont français, ce sont les trois autres qui
+   doivent accrocher l'œil. */
 .crm-origine--etranger {
-  border-color: color-mix(in srgb, var(--crm-azur) 48%, transparent);
-  background: color-mix(in srgb, var(--crm-azur) 12%, var(--crm-panel));
-  color: var(--crm-text);
+  padding: 2px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--crm-azur) 18%, transparent);
 }
-/* Un numéro qui ne correspond à rien se signale AVANT qu'on le compose. */
+/* Un numéro qui ne correspond à rien se signale AVANT qu'on le compose : là,
+   le mot est écrit, parce qu'un drapeau manquant ne dit pas pourquoi. */
 .crm-origine--faux {
-  border-color: color-mix(in srgb, var(--crm-rouge, #c0392b) 50%, transparent);
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--crm-rouge, #c0392b) 50%, transparent);
   background: color-mix(in srgb, var(--crm-rouge, #c0392b) 12%, var(--crm-panel));
   color: var(--crm-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  vertical-align: 1px;
 }

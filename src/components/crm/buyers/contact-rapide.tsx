@@ -19,59 +19,6 @@
  */
 
 import { lienWhatsApp } from "@/modules/buyers/crm/message-whatsapp";
-import { drapeauDuPays, nomDuPays } from "@/modules/crm/drapeau";
-
-/**
- * D'OU VIENT L'ACHETEUR, lu sur l'indicatif de son numero.
- *
- * Trois leads sur dix arrivent avec un indicatif etranger, et trente-quatre
- * Belges sur Cassis en quinze jours. Sans ce reperage, un commercial rappelle
- * en pensant parler a un Marseillais — et il decouvre l'inverse au bonjour.
- *
- * LE DRAPEAU NE REMPLACE JAMAIS LE CODE PAYS : Windows ne dessine pas les
- * drapeaux Unicode, il affiche les deux lettres. Sur ces postes, c'est le
- * code a cote qui porte l'information, et la pastille reste lisible.
- *
- * La pastille rouge ne sert pas aux dossiers « mauvais numero » du pipeline,
- * qui sont une etape posee APRES l'appel : elle sert aux numeros qui
- * n'empruntent pas le formulaire, lequel valide deja a la saisie.
- */
-function Origine({
-  pays,
-  valide,
-}: {
-  pays: string | null;
-  valide: boolean;
-}) {
-  if (!valide) {
-    return (
-      <span
-        className="crm-origine crm-origine--faux"
-        title="Ce numero ne correspond a aucun numero attribuable : verifier avant d'appeler."
-      >
-        n&deg; douteux
-      </span>
-    );
-  }
-  if (!pays) return null;
-  const drapeau = drapeauDuPays(pays);
-  const nom = nomDuPays(pays);
-  const etranger = pays !== "FR";
-  return (
-    <span
-      className={`crm-origine ${etranger ? "crm-origine--etranger" : ""}`}
-      title={nom ? `Numero ${nom}` : undefined}
-    >
-      {drapeau ? (
-        <span className="crm-origine__drapeau" aria-hidden>
-          {drapeau}
-        </span>
-      ) : null}
-      <span>{pays}</span>
-      <span className="sr-only">{nom ? ` — numero ${nom}` : ""}</span>
-    </span>
-  );
-}
 
 function IconeTelephone() {
   return (
@@ -103,8 +50,6 @@ function IconeWhatsApp() {
 
 export function ContactRapide({
   numero,
-  paysDuNumero = null,
-  numeroValide = true,
   email,
   messageWhatsApp,
   prenom,
@@ -112,10 +57,6 @@ export function ContactRapide({
   compact,
 }: {
   numero: string | null;
-  /** Code ISO du pays deduit de l'indicatif, calcule cote serveur. */
-  paysDuNumero?: string | null;
-  /** Faux = le numero ne correspond a rien. La pastille le signale. */
-  numeroValide?: boolean;
   /** Adresse e-mail, si elle est connue et visible pour ce rôle. */
   email?: string | null;
   /**
@@ -175,7 +116,6 @@ export function ContactRapide({
 
   return (
     <div className={`crm-contacts ${className ?? ""}`}>
-      {numero ? <Origine pays={paysDuNumero} valide={numeroValide} /> : null}
       {actions.map((a) => (
         <a
           key={a.cle}

@@ -6,9 +6,10 @@
  * un autre bloc. `BE` devient 🇧🇪 sans qu'on embarque quoi que ce soit.
  *
  * LA LIMITE, ET ELLE EST CONNUE : Windows ne dessine pas ces drapeaux. Il
- * affiche les deux lettres. C'est pour cette raison que le code ISO
- * accompagne TOUJOURS le drapeau à l'écran au lieu de le remplacer — sur un
- * poste Windows on lit « BE », ce qui reste la bonne information.
+ * affiche les deux indicateurs régionaux tels quels, soit « BE ». Ce repli
+ * n'est pas une perte : le code ISO est exactement ce qu'on voulait dire. Le
+ * nom du pays accompagne malgré tout le drapeau au survol et pour les
+ * lecteurs d'écran, puisqu'un drapeau seul ne se nomme pas.
  */
 
 /** Deux lettres ISO 3166-1 alpha-2 vers le drapeau Unicode correspondant. */

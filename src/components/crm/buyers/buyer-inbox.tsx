@@ -6,6 +6,7 @@ import { Chip, EmptyState } from "@/components/crm/ui";
 import { cssVarRef } from "@/modules/crm/status-visuals";
 import { useRouter } from "next/navigation";
 import { ContactRapide } from "./contact-rapide";
+import { OrigineDuNumero } from "./origine-du-numero";
 import { fileDAppels, positionDansLaFile, suivantDansLaFile } from "@/modules/buyers/crm/file-appels";
 import { PanneauTraitement } from "./panneau-traitement";
 import {
@@ -798,6 +799,11 @@ function BuyerRow({
         <span className="crm-wrap text-[15px] font-bold text-[var(--crm-text)]">
           {row.name}
         </span>
+        <OrigineDuNumero
+          numero={row.phoneMasked}
+          pays={row.paysDuNumero}
+          valide={row.numeroValide}
+        />
 
         <div className="crm-coord mt-1">
           {row.phoneMasked ? (
@@ -945,8 +951,6 @@ function BuyerRow({
         {appelable || row.emailMasked ? (
           <ContactRapide
             numero={appelable}
-            paysDuNumero={row.paysDuNumero}
-            numeroValide={row.numeroValide}
             email={
               row.emailMasked && row.emailMasked.includes("@") && !row.emailMasked.includes("•")
                 ? row.emailMasked

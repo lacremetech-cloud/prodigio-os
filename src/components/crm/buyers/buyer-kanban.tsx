@@ -24,6 +24,7 @@ import type { BuyerInboxRow } from "@/modules/buyers/crm/queries";
 import { positionDansLaFile, suivantDansLaFile } from "@/modules/buyers/crm/file-appels";
 import { PanneauTraitement } from "./panneau-traitement";
 import { ContactRapide } from "./contact-rapide";
+import { OrigineDuNumero } from "./origine-du-numero";
 import { formatDateTime, formatJour } from "@/modules/crm/format";
 import {
   QUALIFICATION_BADGE,
@@ -736,6 +737,11 @@ function Card({
               >
                 {card.name}
               </span>
+              <OrigineDuNumero
+                numero={card.phoneMasked}
+                pays={card.paysDuNumero}
+                valide={card.numeroValide}
+              />
             </div>
             {/* TOUS les biens de la personne. Il n'y a plus qu'une carte par
                 personne : c'est elle qui doit dire sur quoi elle porte, sans
@@ -865,8 +871,6 @@ function Card({
 
           <ContactRapide
             numero={card.phoneMasked}
-            paysDuNumero={card.paysDuNumero}
-            numeroValide={card.numeroValide}
             email={card.emailMasked}
             messageWhatsApp={card.whatsappMessage}
             prenom={card.firstName}

@@ -30,6 +30,7 @@ import {
   ETAPES_ACTIVES,
 } from "@/modules/buyers/crm/vocabulaire";
 import { ContactRapide } from "./contact-rapide";
+import { OrigineDuNumero } from "./origine-du-numero";
 import { useHauteurVisible } from "./hauteur-visible";
 import { BadgeProjet } from "./barre-projets";
 import { libelleBudget } from "@/modules/buyers/crm/budget";
@@ -405,6 +406,11 @@ export function PanneauTraitement({
           </p>
           <h2 className="crm-panneau__nom">
               {row.name}
+              <OrigineDuNumero
+                numero={row.phoneMasked}
+                pays={row.paysDuNumero}
+                valide={row.numeroValide}
+              />
           </h2>
           <div className="crm-panneau__meta">
             {row.lastPropertyId && row.lastPropertyLabel ? (
@@ -429,8 +435,6 @@ export function PanneauTraitement({
             ne doit jamais se mériter par un défilement. */}
         <ContactRapide
           numero={row.phoneMasked}
-          paysDuNumero={row.paysDuNumero}
-          numeroValide={row.numeroValide}
           email={row.emailMasked}
           messageWhatsApp={row.whatsappMessage}
           prenom={row.firstName}
