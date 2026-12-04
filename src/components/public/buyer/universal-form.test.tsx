@@ -323,3 +323,31 @@ describe("version anglaise", () => {
     expect(document.body.textContent).toContain("Étape 1 / 2");
   });
 });
+
+describe("couleur du bien", () => {
+  function racine() {
+    return document.querySelector(".uf-root") as HTMLElement;
+  }
+
+  it("pose l'accent, le survol assombri et le focus", () => {
+    renderForm({ accent: "#B23A26" });
+    const style = racine().getAttribute("style") ?? "";
+    expect(style).toContain("--uf-accent: #B23A26");
+    // 178,58,38 assombris de 18 % : le survol ne doit JAMAIS rester au bleu
+    // de globals.css, sinon le bouton rouge devient bleu sous la souris.
+    expect(style).toContain("--uf-accent-hover: #92301f");
+    expect(style).toContain("--uf-focus: #B23A26");
+  });
+
+  it("sans réglage, ne pose rien et laisse la couleur commune", () => {
+    renderForm();
+    expect(racine().getAttribute("style")).toBeNull();
+  });
+
+  it("ignore une valeur qui n'est pas un #RRGGBB", () => {
+    // La valeur part dans un attribut `style` : « red; background: url(x) »
+    // ne doit pas y arriver, meme si la contrainte de base etait levee.
+    renderForm({ accent: "red; background: url(https://pirate.test/x)" });
+    expect(racine().getAttribute("style")).toBeNull();
+  });
+});

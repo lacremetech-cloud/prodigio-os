@@ -51,6 +51,7 @@ export default async function BuyerInterestPage({ params, searchParams }: PagePr
         slug={context.slug}
         propertyName={context.publicName}
         brochureAvailable={context.brochureAvailable}
+        accent={context.accent}
         langue={langue}
         tranchesBudget={tranchesBudget}
       />

@@ -65,8 +65,17 @@ export interface BuyerFormContext {
   publicName: string | null;
   published: boolean;
   brochureAvailable: boolean;
+  /**
+   * Couleur du bouton pour ce bien, en `#RRGGBB`, ou `null` pour la couleur
+   * par défaut. **Revalidée ici** : la valeur finit dans un attribut `style`,
+   * et une contrainte de base peut être levée d'un `alter table`.
+   */
+  accent: string | null;
   allowedOrigins: string[];
 }
+
+/** `#RRGGBB`, et rien d'autre. */
+const ACCENT_VALIDE = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * Mémoire courte de la configuration publique, par bien.
@@ -102,6 +111,8 @@ export async function getBuyerFormContext(slug: string): Promise<BuyerFormContex
     publicName: typeof row.public_name === "string" ? row.public_name : null,
     published: row.published === true,
     brochureAvailable: row.brochure_available === true,
+    accent:
+      typeof row.accent === "string" && ACCENT_VALIDE.test(row.accent) ? row.accent : null,
     allowedOrigins: Array.isArray(row.allowed_origins)
       ? row.allowed_origins.filter((o): o is string => typeof o === "string")
       : [],

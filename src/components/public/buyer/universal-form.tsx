@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { PhoneField } from "@/components/mandate/analyse/phone-field";
 import { TurnstileWidget } from "@/components/mandate/analyse/turnstile-widget";
 import {
@@ -72,10 +72,36 @@ function readAttribution(): StoredAttribution | null {
   }
 }
 
+/**
+ * Les jetons de couleur à poser sur `.uf-root` pour ce bien.
+ *
+ * **Le survol se calcule, il ne se règle pas.** Ne poser que `--uf-accent`
+ * laisserait `--uf-accent-hover` au bleu de `globals.css` : le bouton rouge
+ * deviendrait bleu sous la souris. Le ton de survol est donc le même, assombri
+ * de 18 %, et le focus suit l'accent.
+ *
+ * La valeur est revérifiée ici : elle part dans un attribut `style`, et ce
+ * fichier est le dernier endroit traversé avant le navigateur.
+ */
+function jetonsDAccent(accent: string | null): CSSProperties | undefined {
+  if (!accent || !/^#[0-9a-fA-F]{6}$/.test(accent)) return undefined;
+  const canal = (debut: number) =>
+    Math.round(parseInt(accent.slice(debut, debut + 2), 16) * 0.82)
+      .toString(16)
+      .padStart(2, "0");
+  const survol = `#${canal(1)}${canal(3)}${canal(5)}`;
+  return {
+    "--uf-accent": accent,
+    "--uf-accent-hover": survol,
+    "--uf-focus": accent,
+  } as CSSProperties;
+}
+
 export function UniversalBuyerForm({
   slug,
   propertyName,
   brochureAvailable,
+  accent = null,
   langue = "fr",
   tranchesBudget = null,
 }: {
@@ -83,6 +109,11 @@ export function UniversalBuyerForm({
   /** Renseigné UNIQUEMENT si la vitrine est publiée. Sinon la page reste anonyme. */
   propertyName: string | null;
   brochureAvailable: boolean;
+  /**
+   * Couleur du bouton pour ce bien, en `#RRGGBB`. `null` : celle de
+   * `globals.css`, qui reste la couleur de tous les autres tunnels.
+   */
+  accent?: string | null;
   /** Lue dans l'URL (`?lang=`). Absente ou inconnue : le français, comme avant. */
   langue?: LangueFormulaire;
   /**
@@ -307,7 +338,7 @@ export function UniversalBuyerForm({
   // --- Confirmation ---------------------------------------------------------
   if (status === "done") {
     return (
-      <div ref={rootRef} className="uf-root">
+      <div ref={rootRef} className="uf-root" style={jetonsDAccent(accent)}>
         <div className="uf-card" role="status">
           <h1 className="uf-title">{t.confirmationTitre}</h1>
           <p className="uf-text">{t.confirmationCorps(propertyName)}</p>
@@ -326,7 +357,7 @@ export function UniversalBuyerForm({
   const stepTitle = t.titresEtapes[step - 1] ?? "";
 
   return (
-    <div ref={rootRef} className="uf-root">
+    <div ref={rootRef} className="uf-root" style={jetonsDAccent(accent)}>
       <div className="uf-card">
         <p className="uf-step" aria-label={t.etapeAria(step)}>
           {t.etape(step, stepTitle)}
