@@ -7,10 +7,31 @@ que dans Slack : elles partaient, personne ne les lisait.
 envoie l'e-mail via le compte Google de l'agence.
 
 ```
-dépôt → Prodigio OS → webhook Make → Gmail → agence@indescale.com
-                                              adelombares@kprojects.fr
-                                              casteljc69@gmail.com
+dépôt → Prodigio OS → webhook Make → routeur → Gmail (agence@indescale.com)
 ```
+
+## Qui reçoit l'alerte, et pour quel bien
+
+Le routeur du scénario sépare les biens : chacun a sa branche et sa liste. Un
+commercial des Airelles ne reçoit donc rien de Cassis, et l'inverse.
+
+| Branche | Biens | Destinataires |
+|---|---|---|
+| Alerte interne Cassis | Villa Verdun, Villa Jean Jaurès | `adelombares@kprojects.fr`, `casteljc69@gmail.com`, `orofino.nicolas@gmail.com` |
+| Alerte interne Les Airelles | Les Airelles aux 2 Alpes | `adelombares@kprojects.fr`, `casteljc69@gmail.com`, `edouard.rowlandson@cimalpes.com`, `lilwen.bergamelli@cimalpes.com` |
+
+⚠️ **CES LISTES SONT ÉCRITES DANS MAKE, PAS DANS LE CRM.** Le récapitulatif de
+8 h 30 / 13 h / 17 h 30, lui, déduit ses destinataires de qui suit le bien
+(`crm_recap_recipients`) : confier un bien à quelqu'un suffit. L'alerte
+instantanée n'a pas encore cette mécanique, donc **ajouter ou retirer quelqu'un
+demande les deux gestes** — le CRM pour le récapitulatif, le scénario `9990198`
+pour l'instantané. Les deux listes devront un jour venir de la base.
+
+Lilwen Bergamelli (Cimalpes, elle rappelle les leads des Airelles avec Édouard)
+a été ajoutée à la branche Airelles le 4 décembre 2026. Elle n'a **pas** de
+compte CRM et ne reçoit **pas** le récapitulatif : l'alerte instantanée seule.
+L'adresse initialement transmise était `@cimapes.com`, domaine qui ne résout
+pas — c'est `@cimalpes.com`, celui d'Édouard, qui est branché.
 
 ## Le piège à ne jamais réintroduire
 
