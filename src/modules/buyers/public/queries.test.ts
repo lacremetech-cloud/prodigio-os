@@ -22,7 +22,11 @@ const TELEPHONE_SAISI = "06 12 34 56 78";
 const EMAIL = "jean.dupont@example.com";
 const EMAIL_SAISI = "Jean.Dupont@Example.COM";
 
-const h = vi.hoisted(() => ({ select: vi.fn(), rows: [] as Record<string, unknown>[] }));
+const h = vi.hoisted(() => ({
+  select: vi.fn(),
+  rows: [] as Record<string, unknown>[],
+  demo: false,
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
@@ -35,6 +39,10 @@ vi.mock("@/lib/supabase/server", () => ({
       },
     }),
   }),
+}));
+
+vi.mock("@/modules/crm/demonstration.server", () => ({
+  modeDemonstrationActif: async () => h.demo,
 }));
 
 vi.mock("@/modules/crm/data/queries", () => ({
@@ -78,6 +86,7 @@ function ligne(): Record<string, unknown> {
     contact_recall_preference: "matin",
     reviewed_at: null,
     reviewed_by: null,
+    contact_id: "contact-1",
     contact_first_name: "Jean",
     contact_last_name: "Dupont",
     contact_email: EMAIL,
@@ -100,6 +109,7 @@ function ligne(): Record<string, unknown> {
 beforeEach(() => {
   h.select.mockReset();
   h.rows = [ligne()];
+  h.demo = false;
 });
 
 describe("listBuyerInterests — droit refusé", () => {
@@ -150,6 +160,47 @@ describe("listBuyerInterests — droit accordé", () => {
     ]) {
       expect(champs).not.toHaveProperty(colonne);
     }
+  });
+});
+
+describe("mode démonstration — filmer sans filmer ses clients", () => {
+  /*
+   * Ce panneau était le seul du CRM à laisser passer de vrais noms pendant la
+   * démonstration : `buyer_interests` porte ses propres colonnes de nom, que
+   * `contactsFictifs` ne voit pas.
+   */
+  it("aucun nom réel ne sort, ni dans le nom affiché ni dans la charge", async () => {
+    h.demo = true;
+    const summary = await listBuyerInterests("bien-1", false);
+    const charge = JSON.stringify(summary);
+    for (const reel of ["Jean", "Dupont"]) {
+      expect(charge).not.toContain(reel);
+    }
+    expect(summary.items[0]?.contactName).not.toBe("Jean Dupont");
+  });
+
+  it("rend un alias plausible, et pas un pavé illisible à la caméra", async () => {
+    h.demo = true;
+    const nom = (await seulItem(false)).contactName;
+    // Deux mots lisibles, sans point de masquage : un écran de pavés
+    // n'apprendrait rien à qui regarde le tutoriel.
+    expect(nom).toMatch(/^[A-ZÉÈÀÇ][\p{L}-]+ [A-ZÉÈÀÇ][\p{L}-]+$/u);
+    expect(nom).not.toContain("•");
+  });
+
+  it("le même acquéreur garde le même alias d'un écran à l'autre", async () => {
+    h.demo = true;
+    const premier = (await seulItem(false)).contactName;
+    // Même `contact_id`, autre manifestation : les autres écrans se fondent sur
+    // cette graine, donc l'alias doit être identique — sinon le montage d'un
+    // tutoriel devient incompréhensible.
+    h.rows = [{ ...ligne(), id: "int-2" }];
+    expect((await seulItem(false)).contactName).toBe(premier);
+  });
+
+  it("hors démonstration, le vrai nom revient : la bascule n'est pas un droit", async () => {
+    h.demo = false;
+    expect((await seulItem(true)).contactName).toBe("Jean Dupont");
   });
 });
 

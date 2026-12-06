@@ -3,6 +3,8 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMembersMap, memberDisplayName, type MemberInfo } from "@/modules/crm/data/queries";
 import { maskContactValue } from "@/modules/crm/auth/roles";
+import { pseudonyme } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import type {
   BuyerInterestRow,
   BuyerReviewStatus,
@@ -147,6 +149,7 @@ type InterestSourceRow = Pick<
   BuyerInterestRow,
   | keyof BuyerInterestClientFields
   | "reviewed_by"
+  | "contact_id"
   | "contact_first_name"
   | "contact_last_name"
   | "contact_email"
@@ -158,13 +161,38 @@ type InterestSourceRow = Pick<
 const INTEREST_COLUMNS =
   "id, created_at, review_status, priority, project_nature, budget_band, financing, " +
   "purchase_horizon, decision_mode, availability, residence_country, residence_area, " +
-  "contact_preference, contact_recall_preference, reviewed_at, reviewed_by, " +
+  "contact_preference, contact_recall_preference, reviewed_at, reviewed_by, contact_id, " +
   "contact_first_name, contact_last_name, contact_email, contact_email_raw, " +
   "contact_phone, contact_phone_raw, utm_source, utm_campaign, utm_term, utm_content";
 
 function buyerName(row: InterestSourceRow): string {
   const parts = [row.contact_first_name, row.contact_last_name].filter(Boolean);
   return parts.length ? parts.join(" ") : "Acquéreur";
+}
+
+/**
+ * LE NOM, EN MODE DÉMONSTRATION.
+ *
+ * Les autres écrans substituent des lignes de `contacts` via `contactsFictifs`.
+ * Ici c'est impossible : `buyer_interests` porte ses PROPRES colonnes
+ * `contact_first_name` / `contact_last_name`, recopiées à la soumission du
+ * formulaire. Elles ne sont pas des `ContactRow`, donc `contactsFictifs` ne les
+ * a jamais vues — ce panneau était le seul du CRM à afficher de vrais noms
+ * pendant qu'on filmait.
+ *
+ * La graine est `contact_id` quand il existe, et c'est le point : c'est la même
+ * que celle des autres écrans, donc la même personne garde le même alias d'une
+ * page à l'autre — ce que `demonstration.ts` promet. Sans contact rattaché, on
+ * se rabat sur l'identifiant de la manifestation : l'alias est alors propre à
+ * cette ligne, ce qui est exact (on ne sait pas la relier à quelqu'un).
+ *
+ * Les coordonnées ne sont pas traitées ici : `peutVoirLesCoordonnees` rend déjà
+ * `false` en démonstration, donc elles sortent masquées comme partout ailleurs.
+ */
+function nomAffiche(row: InterestSourceRow, enDemonstration: boolean): string {
+  if (!enDemonstration) return buyerName(row);
+  const { prenom, nom } = pseudonyme(row.contact_id ?? row.id);
+  return `${prenom} ${nom}`;
 }
 
 /** Ne recopie que les champs autorisés à traverser vers le navigateur. */
@@ -202,6 +230,7 @@ export async function listBuyerInterests(
   canViewContacts: boolean,
 ): Promise<BuyerInterestsSummary> {
   const supabase = await createSupabaseServerClient();
+  const enDemonstration = await modeDemonstrationActif();
   const { data } = await supabase
     .from("buyer_interests")
     .select(INTEREST_COLUMNS)
@@ -216,7 +245,7 @@ export async function listBuyerInterests(
 
   const items: BuyerInterestView[] = rows.map((row) => ({
     interest: toClientFields(row),
-    contactName: buyerName(row),
+    contactName: nomAffiche(row, enDemonstration),
     reviewerName: row.reviewed_by ? memberDisplayName(row.reviewed_by, members) : null,
     // Masquage CÔTÉ SERVEUR : la valeur réelle ne quitte jamais le serveur pour
     // un rôle non autorisé.
