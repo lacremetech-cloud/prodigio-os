@@ -24,7 +24,11 @@
  */
 
 import { ACTIVITES, ETAPES, QUALIFICATIONS } from "@/modules/buyers/crm/vocabulaire";
-import type { QualificationAcquereur } from "@/modules/buyers/crm/vocabulaire";
+import type {
+  EtapeAcquereur,
+  QualificationAcquereur,
+} from "@/modules/buyers/crm/vocabulaire";
+import { buyerStageVisual } from "@/modules/buyers/crm/labels";
 
 /**
  * LE LIEN DE LA VIDÉO — la seule ligne à changer quand un nouvel enregistrement
@@ -34,7 +38,8 @@ import type { QualificationAcquereur } from "@/modules/buyers/crm/vocabulaire";
  * identifiant nu : `lienIntegrationLoom` s'en accommode. `null` = pas encore
  * de vidéo, et la page le dit franchement au lieu d'afficher un cadre vide.
  */
-export const VIDEO_TUTORIEL: string | null = null;
+export const VIDEO_TUTORIEL: string | null =
+  "https://www.loom.com/share/ae7ae27980bf489e8c9cb80dcfa8da26";
 
 /**
  * Transforme ce qu'on a sous la main en adresse d'intégration.
@@ -147,12 +152,28 @@ export const LECONS: Lecon[] = [
    =========================================================================== */
 
 export interface EtapeExpliquee {
+  valeur: EtapeAcquereur;
   label: string;
   sens: string;
   /** Hors file active : la personne n'attend plus rien de nous. */
   active: boolean;
   /** On peut encore décrocher le téléphone. */
   appelable: boolean;
+  /**
+   * LA COULEUR ET L'ICÔNE RÉELLES DE LA PASTILLE, celles du pipeline.
+   *
+   * Elles ne sont pas de la décoration. La formation montrait les neuf étapes
+   * en texte gris, alors que l'écran sur lequel l'arrivant va travailler leur
+   * donne à chacune une couleur et un repère. Il apprenait donc une liste de
+   * mots, puis découvrait un tableau de couleurs qu'aucune légende ne lui
+   * avait présentées. Le tutoriel affiche désormais la pastille telle quelle :
+   * on reconnaît la case avant de l'avoir lue.
+   */
+  couleur: string;
+  /** L'encre à poser SUR cette couleur — « mauvais numéro » est noir. */
+  encre: string;
+  /** Le repère affiché à côté du libellé : la couleur ne porte jamais seule. */
+  icone: string;
 }
 
 /**
@@ -161,11 +182,25 @@ export interface EtapeExpliquee {
  * renomme ici aussi.
  */
 export const ETAPES_EXPLIQUEES: EtapeExpliquee[] = ETAPES.map((e) => ({
+  valeur: e.valeur,
   label: e.label,
   sens: e.sens,
   active: e.active,
   appelable: e.appelable,
+  couleur: e.couleur,
+  encre: e.encre,
+  icone: buyerStageVisual(e.valeur).icon,
 }));
+
+/**
+ * Les étapes de la FILE ACTIVE, dans l'ordre du parcours — la matière du
+ * schéma. Dérivée de `active`, pas d'une seconde liste écrite à la main : une
+ * étape qui sort de la file sort du schéma le même jour.
+ */
+export const PARCOURS_ACTIF: EtapeExpliquee[] = ETAPES_EXPLIQUEES.filter((e) => e.active);
+
+/** Les sorties de file, dans l'ordre du vocabulaire. */
+export const SORTIES_DE_FILE: EtapeExpliquee[] = ETAPES_EXPLIQUEES.filter((e) => !e.active);
 
 /**
  * CE QUE CHAQUE QUALIFICATION VEUT DIRE, en une phrase.
@@ -188,16 +223,25 @@ const GLOSE_QUALIFICATION: Record<QualificationAcquereur, string> = {
 };
 
 export interface QualificationExpliquee {
+  valeur: QualificationAcquereur;
   label: string;
   /** Ce que ça veut dire, en une phrase. */
   quoi: string;
   motifRequis: boolean;
+  /**
+   * La couleur de la pastille de qualification. Le CRM la dessine EN CONTOUR,
+   * là où l'étape est pleine : c'est ce qui distingue les deux notions d'un
+   * coup d'œil, et le tutoriel reprend la même convention.
+   */
+  couleur: string;
 }
 
 export const QUALIFICATIONS_EXPLIQUEES: QualificationExpliquee[] = QUALIFICATIONS.map((q) => ({
+  valeur: q.valeur,
   label: q.label,
   quoi: GLOSE_QUALIFICATION[q.valeur],
   motifRequis: q.motifRequis,
+  couleur: q.couleur,
 }));
 
 export interface ActiviteExpliquee {
