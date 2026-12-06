@@ -3,7 +3,11 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import { setBuyerInterestStatusAction } from "@/modules/buyers/public/actions";
-import type { BuyerInterestsSummary, BuyerInterestView } from "@/modules/buyers/public/queries";
+import type {
+  BuyerInterestClientFields,
+  BuyerInterestsSummary,
+  BuyerInterestView,
+} from "@/modules/buyers/public/queries";
 import {
   buyerPriorityLabels,
   buyerPriorityVisual,
@@ -22,9 +26,7 @@ import {
   recallPreferenceLabels,
 } from "@/modules/buyers/funnel/content";
 import { formatDateTime } from "@/modules/crm/format";
-import { maskContactValue } from "@/modules/crm/auth/roles";
 import { cssVarRef } from "@/modules/crm/status-visuals";
-import type { BuyerInterestRow } from "@/lib/supabase/types";
 import { FieldError, useAction } from "./shared";
 
 function label(map: Record<string, string>, v: string | null | undefined): string | null {
@@ -32,17 +34,23 @@ function label(map: Record<string, string>, v: string | null | undefined): strin
   return map[v] ?? v;
 }
 
+/*
+ * Composant CLIENT : tout ce qui entre ici part dans la charge de la page.
+ *
+ * Il ne reçoit donc PLUS de coordonnée brute, et plus de `canViewContacts` :
+ * le téléphone et l'e-mail arrivent déjà masqués depuis `listBuyerInterests`
+ * (voir modules/buyers/public/queries.ts). Masquer à l'affichage une valeur
+ * déjà envoyée au navigateur n'était qu'un décor.
+ */
 export function BuyerInterestsPanel({
   propertyId,
   summary,
   canOperate,
-  canViewContacts,
   highlightId,
 }: {
   propertyId: string;
   summary: BuyerInterestsSummary;
   canOperate: boolean;
-  canViewContacts: boolean;
   highlightId?: string | null;
 }) {
   if (summary.total === 0) {
@@ -67,7 +75,6 @@ export function BuyerInterestsPanel({
             item={item}
             propertyId={propertyId}
             canOperate={canOperate}
-            canViewContacts={canViewContacts}
             defaultOpen={highlightId === item.interest.id}
           />
         ))}
@@ -108,25 +115,20 @@ function InterestRow({
   item,
   propertyId,
   canOperate,
-  canViewContacts,
   defaultOpen,
 }: {
   item: BuyerInterestView;
   propertyId: string;
   canOperate: boolean;
-  canViewContacts: boolean;
   defaultOpen: boolean;
 }) {
-  const { interest: i, contactName, reviewerName } = item;
+  const { interest: i, contactName, reviewerName, phoneMasked, emailMasked } = item;
   const [open, setOpen] = useState(defaultOpen);
   const { pending, error, run } = useAction();
 
   const status = i.review_status as BuyerReviewStatus;
   const statusVisual = buyerReviewStatusVisual[status];
   const priorityVisual = i.priority ? buyerPriorityVisual[i.priority] : null;
-
-  const phone = maskContactValue(i.contact_phone ?? i.contact_phone_raw, canViewContacts);
-  const email = maskContactValue(i.contact_email ?? i.contact_email_raw, canViewContacts);
 
   return (
     <li
@@ -175,8 +177,8 @@ function InterestRow({
       {open ? (
         <div className="flex flex-col gap-3 border-t border-[var(--crm-line-soft)] pt-3">
           <div className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
-            <Detail label="Téléphone" value={phone} />
-            <Detail label="E-mail" value={email} />
+            <Detail label="Téléphone" value={phoneMasked} />
+            <Detail label="E-mail" value={emailMasked} />
             <Detail label="Projet" value={label(projectNatureLabels, i.project_nature)} />
             <Detail label="Budget" value={label(budgetBandLabels, i.budget_band)} />
             <Detail label="Financement" value={label(financingLabels, i.financing)} />
@@ -242,7 +244,7 @@ function Detail({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function AttributionRow({ interest: i }: { interest: BuyerInterestRow }) {
+function AttributionRow({ interest: i }: { interest: BuyerInterestClientFields }) {
   const attr = [
     ["Source", i.utm_source],
     ["Campagne", i.utm_campaign],

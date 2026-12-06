@@ -81,7 +81,7 @@ export default async function PropertyCockpitPage({
 
   const [publicExperience, buyerInterests, propertyBuyers, communications] = await Promise.all([
     getPublicExperience(id),
-    listBuyerInterests(id),
+    listBuyerInterests(id, canViewContacts),
     // Même donnée, autre vue : les dossiers acquéreurs filtrés sur ce bien.
     listBuyersForProperty(id, canViewContacts),
     // Communications rattachées à ce bien (le rattachement existe : `property_id`).
@@ -227,7 +227,6 @@ export default async function PropertyCockpitPage({
               propertyId={p.id}
               summary={buyerInterests}
               canOperate={canOperateRole}
-              canViewContacts={canViewContacts}
               highlightId={highlightInterest}
             />
           </Section>
