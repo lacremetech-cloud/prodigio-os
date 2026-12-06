@@ -2,6 +2,8 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
+import { contactsFictifs } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import { getMembersMap, memberDisplayName } from "@/modules/crm/data/queries";
 import type {
   BuyerInterestRow,
@@ -81,7 +83,11 @@ export async function listVisites(canViewContacts: boolean): Promise<Visite[]> {
   const { data: contactRows } = contactIds.length
     ? await supabase.from("contacts").select("*").in("id", contactIds)
     : { data: [] };
-  const contactById = new Map(((contactRows ?? []) as ContactRow[]).map((c) => [c.id, c]));
+  /* Substitution a la source : voir modules/crm/demonstration.ts. */
+  const enDemonstration = await modeDemonstrationActif();
+  const contactById = new Map(
+    contactsFictifs((contactRows ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+  );
 
   // Le bien se lit sur le dernier intérêt du dossier : c'est celui qu'on va
   // visiter. Rien n'est inventé si le dossier n'en a aucun.

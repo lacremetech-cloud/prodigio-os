@@ -93,6 +93,7 @@ import {
 import { CopyableValue } from "@/components/crm/copyable";
 import { Timeline } from "@/components/crm/timeline";
 import type { Json } from "@/lib/supabase/types";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Dossier" };
 
@@ -183,7 +184,7 @@ export default async function LeadDetailPage({
   if (!detail) notFound();
 
   const { opportunity: o, contacts, submission, activities, tasks, auditEvents, assignees, members } = detail;
-  const canView = canViewContactDetails(session.roles);
+  const canView = await peutVoirLesCoordonnees(session.roles);
   const canOp = canOperate(session.roles);
   const canSeg = canDecideSegment(session.roles);
   const isAdmin = session.roles.includes("administrateur");

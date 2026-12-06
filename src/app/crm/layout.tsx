@@ -4,6 +4,7 @@ import "./crm.css";
 import { requireCrmSession } from "@/modules/crm/auth/session";
 import { CrmShell } from "@/components/crm/shell/crm-shell";
 import { normalizePreference, THEME_COOKIE } from "@/components/crm/theme/theme";
+import { COOKIE_DEMONSTRATION, estEnDemonstration } from "@/modules/crm/demonstration";
 
 export const metadata: Metadata = {
   title: { default: "CRM Mandats", template: "%s — CRM Prodigio" },
@@ -23,12 +24,14 @@ export default async function CrmLayout({
   const session = await requireCrmSession();
   const cookieStore = await cookies();
   const themePreference = normalizePreference(cookieStore.get(THEME_COOKIE)?.value);
+  const demonstration = estEnDemonstration(cookieStore.get(COOKIE_DEMONSTRATION)?.value);
   return (
     <CrmShell
       email={session.email}
       roles={session.roles}
       photo={session.avatarUrl}
       themePreference={themePreference}
+      demonstration={demonstration}
     >
       {children}
     </CrmShell>

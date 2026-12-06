@@ -16,6 +16,7 @@ import { contactName, timeSince } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
 import { propertyLabel, valueBandLabel } from "@/modules/crm/labels";
 import { EmptyState, StageBadge } from "@/components/crm/ui";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Vue d’ensemble — Mandats" };
 
@@ -161,7 +162,7 @@ export default async function VueEnsembleMandatsPage() {
    */
   if (isCommercialOnly(session.roles)) redirect("/crm");
 
-  const canView = canViewContactDetails(session.roles);
+  const canView = await peutVoirLesCoordonnees(session.roles);
 
   const { leads, contactedOpportunityIds } = await loadLeadBundle();
   const m = computeOverviewMetrics(leads, contactedOpportunityIds);

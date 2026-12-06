@@ -19,6 +19,7 @@ import {
 } from "@/modules/buyers/crm/navigation";
 import { comptesParProjet } from "@/modules/buyers/crm/comptes";
 import { lireQualificationFiltre } from "@/modules/buyers/crm/qualification-filtre";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Acquéreurs" };
 
@@ -42,7 +43,7 @@ export default async function BuyersInboxPage({
 }) {
   const session = await requireCrmSession("/crm/acquereurs");
   const params = await searchParams;
-  const canViewContacts = canViewContactDetails(session.roles);
+  const canViewContacts = await peutVoirLesCoordonnees(session.roles);
 
   const { items, members, projets, chargeA, tronquee } = await loadBuyerList(canViewContacts);
 

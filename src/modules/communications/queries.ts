@@ -2,6 +2,8 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
+import { contactsFictifs } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import type {
   CommunicationAutomationRow,
   CommunicationMessageRow,
@@ -79,8 +81,11 @@ async function attachContacts(
     .select("id, first_name, last_name, company_name, email, phone")
     .in("id", ids);
 
+  /* Substitution a la source : voir modules/crm/demonstration.ts. */
+  const enDemonstration = await modeDemonstrationActif();
   const byId = new Map<string, Partial<ContactRow>>();
-  for (const c of data ?? []) byId.set(c.id, c as Partial<ContactRow>);
+  const lignes = (data ?? []) as (Partial<ContactRow> & { id: string })[];
+  for (const c of contactsFictifs(lignes, enDemonstration)) byId.set(c.id, c);
 
   return messages.map((message) => {
     const contact = byId.get(message.contact_id);

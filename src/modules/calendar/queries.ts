@@ -1,5 +1,8 @@
 import "server-only";
 
+import { contactsFictifs } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
+
 /**
  * Couche de LECTURE des rendez-vous d'estimation. Les requêtes passent par le
  * client serveur (JWT utilisateur) : la RLS applique les permissions (opérateur =
@@ -69,8 +72,12 @@ export async function listAppointments(): Promise<AppointmentWithContext[]> {
     cityByOpp.set(o.id, o.location_city);
   }
 
+  /* Substitution a la source : voir modules/crm/demonstration.ts. */
+  const enDemonstration = await modeDemonstrationActif();
   const contactById = new Map<string, ContactRow>();
-  for (const c of (contacts ?? []) as ContactRow[]) contactById.set(c.id, c);
+  for (const c of contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration)) {
+    contactById.set(c.id, c);
+  }
   const primaryContactByOpp = new Map<string, ContactRow>();
   for (const oc of (oppContacts ?? []) as OpportunityContactRow[]) {
     const contact = contactById.get(oc.contact_id);

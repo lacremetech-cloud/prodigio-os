@@ -1,6 +1,8 @@
 import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contactName } from "../format";
+import { contactsFictifs } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import type { Lead, LeadAssignee, LeadNextTask } from "../leads";
 import type {
   ActivityRow,
@@ -92,8 +94,12 @@ export async function loadLeadBundle(): Promise<LeadBundle> {
     getMembersMap(),
   ]);
 
+  /* Substitution a la source : voir modules/crm/demonstration.ts. */
+  const enDemonstration = await modeDemonstrationActif();
   const contactById = new Map<string, ContactRow>();
-  for (const c of (contacts ?? []) as ContactRow[]) contactById.set(c.id, c);
+  for (const c of contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration)) {
+    contactById.set(c.id, c);
+  }
 
   // Contact principal par opportunité (à défaut, le premier trouvé).
   const primaryContactByOpp = new Map<string, ContactRow>();
@@ -278,8 +284,12 @@ export async function getLeadDetail(
     getMembersMap(),
   ]);
 
+  /* Substitution a la source : voir modules/crm/demonstration.ts. */
+  const enDemonstration = await modeDemonstrationActif();
   const contactById = new Map<string, ContactRow>();
-  for (const c of (contacts ?? []) as ContactRow[]) contactById.set(c.id, c);
+  for (const c of contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration)) {
+    contactById.set(c.id, c);
+  }
 
   const detailContacts: LeadDetailContact[] = (
     (oppContacts ?? []) as OpportunityContactRow[]
@@ -365,9 +375,12 @@ export async function listOpenTasks(): Promise<TaskWithContext[]> {
     const { data: contacts } = contactIds.length
       ? await supabase.from("contacts").select("id, first_name, last_name").in("id", contactIds)
       : { data: [] };
+    const enDemoNoms = await modeDemonstrationActif();
     const contactById = new Map(
-      ((contacts ?? []) as { id: string; first_name: string | null; last_name: string | null }[])
-        .map((c) => [c.id, c]),
+      contactsFictifs(
+        (contacts ?? []) as { id: string; first_name: string | null; last_name: string | null }[],
+        enDemoNoms,
+      ).map((c) => [c.id, c]),
     );
     for (const p of profileRows) {
       const c = contactById.get(p.contact_id);

@@ -22,6 +22,7 @@ import {
   SuppressionsPanel,
   TemplatesPanel,
 } from "@/components/crm/communications/panels";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Communications" };
 
@@ -47,7 +48,7 @@ export default async function CommunicationsPage({
     return typeof v === "string" ? v : "";
   };
 
-  const canViewContacts = canViewContactDetails(session.roles);
+  const canViewContacts = await peutVoirLesCoordonnees(session.roles);
   const canManage = hasAnyRole(session.roles, ["administrateur", "manager"]);
   const canRelease = hasAnyRole(session.roles, ["administrateur"]);
 

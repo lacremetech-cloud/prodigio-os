@@ -5,6 +5,7 @@ import { canOperate, canViewContactDetails, hasAnyRole } from "@/modules/crm/aut
 import { TableauCommercial } from "@/components/crm/buyers/tableau-commercial";
 import { loadBuyerList } from "@/modules/buyers/crm/queries";
 import { listVisites, repartirVisites } from "@/modules/buyers/crm/visites";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Prodigio OS" };
 
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Prodigio OS" };
  */
 export default async function AccueilPage() {
   const session = await requireCrmSession();
-  const canView = canViewContactDetails(session.roles);
+  const canView = await peutVoirLesCoordonnees(session.roles);
 
   if (hasAnyRole(session.roles, ["commercial"]) && !canOperate(session.roles)) {
     const [{ items, chargeA }, visites] = await Promise.all([

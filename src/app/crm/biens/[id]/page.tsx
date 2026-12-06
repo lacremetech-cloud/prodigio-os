@@ -38,6 +38,7 @@ import {
   StatusReadinessPanel,
 } from "@/components/crm/property/cockpit";
 import type { PropertyStatus } from "@/lib/supabase/types";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Cockpit du bien" };
 
@@ -76,7 +77,7 @@ export default async function PropertyCockpitPage({
   const canEdit = canOperate(session.roles) || isAgent; // opérateur ou agent affecté (RLS déjà vérifiée)
   const canDecide = canDecideMandate(session.roles); // admin / manager
   const canOperateRole = canOperate(session.roles);
-  const canViewContacts = canViewContactDetails(session.roles);
+  const canViewContacts = await peutVoirLesCoordonnees(session.roles);
 
   const [publicExperience, buyerInterests, propertyBuyers, communications] = await Promise.all([
     getPublicExperience(id),

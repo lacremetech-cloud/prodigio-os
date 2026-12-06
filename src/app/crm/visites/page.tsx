@@ -4,6 +4,7 @@ import { requireCrmSession } from "@/modules/crm/auth/session";
 import { canViewContactDetails } from "@/modules/crm/auth/roles";
 import { listVisites, repartirVisites, grouperParJour, type Visite } from "@/modules/buyers/crm/visites";
 import { EmptyState } from "@/components/crm/ui";
+import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Visites" };
 
@@ -28,7 +29,7 @@ const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-dig
  */
 export default async function VisitesPage() {
   const session = await requireCrmSession("/crm/visites");
-  const canViewContacts = canViewContactDetails(session.roles);
+  const canViewContacts = await peutVoirLesCoordonnees(session.roles);
 
   const visites = await listVisites(canViewContacts);
   const { aVenir, passees } = repartirVisites(visites);

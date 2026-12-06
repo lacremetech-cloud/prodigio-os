@@ -9,6 +9,7 @@ import { roleLabels } from "@/modules/crm/labels";
 import { canPiloter, isCommercialOnly, type CrmRole } from "@/modules/crm/auth/roles";
 import { Avatar } from "@/components/crm/ui";
 import { ThemeProvider } from "@/components/crm/theme/theme-provider";
+import { BasculeDemonstration } from "./bascule-demonstration";
 import {
   resolveTheme,
   themeNoFlashScript,
@@ -328,6 +329,7 @@ export function CrmShell({
   roles,
   photo,
   themePreference,
+  demonstration,
   children,
 }: {
   email: string | null;
@@ -335,6 +337,8 @@ export function CrmShell({
   /** Photo de profil du membre connecte, si sa fiche en porte une. */
   photo?: string | null;
   themePreference: ThemePreference;
+  /** Le mode demonstration est-il actif (cookie lu cote serveur) ? */
+  demonstration: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -418,6 +422,7 @@ export function CrmShell({
           </button>
           <GlobalSearch commercial={commercial} />
           <div className="ml-auto flex items-center gap-2">
+            <BasculeDemonstration actif={demonstration} />
             <button
               type="button"
               aria-label="Actualiser"

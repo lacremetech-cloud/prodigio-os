@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
+import { activitesFictives, contactsFictifs, contactFictif } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import { etatDuNumero } from "@/modules/mandates/funnel/normalize";
 import { getMembersMap, memberDisplayName, type MemberInfo } from "@/modules/crm/data/queries";
 import { budgetEffectif, libelleBudget } from "./budget";
@@ -302,7 +304,16 @@ export async function loadBuyerList(
       "buyer_profile_id" | "budget_min_cents" | "budget_max_cents"
     >[]).map((c) => [c.buyer_profile_id, c]),
   );
-  const contactById = new Map((contacts ?? []).map((c) => [c.id, c as ContactRow]));
+  /* MODE DÉMONSTRATION : la substitution a lieu ICI, à la source, et non dans
+     les composants. Un écran oublié afficherait sinon la vraie donnée, et
+     `buyer-interests.tsx` — composant client — la recevrait en clair dans la
+     charge de page quoi qu'affiche l'écran. En remplaçant la ligne de contact
+     dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
+     message WhatsApp pré-rempli. */
+  const enDemonstration = await modeDemonstrationActif();
+  const contactById = new Map(
+    contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+  );
   const propertyById = new Map((properties ?? []).map((p) => [p.id, p as PropertyRow]));
   const whatsappParBien = new Map(
     ((configsPubliques ?? []) as { property_id: string; whatsapp_message: string | null }[])
@@ -846,7 +857,15 @@ export async function getBuyerProfileDetail(
       (c) => c.property_id === bienPrincipal,
     )?.whatsapp_message ?? null);
 
-  const contact = (contactRow as ContactRow | null) ?? null;
+  /* MODE DÉMONSTRATION : la substitution a lieu ICI, à la source, et non dans
+     les composants. Un écran oublié afficherait sinon la vraie donnée, et
+     `buyer-interests.tsx` — composant client — la recevrait en clair dans la
+     charge de page quoi qu'affiche l'écran. En remplaçant la ligne de contact
+     dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
+     message WhatsApp pré-rempli. */
+  const contactReel = (contactRow as ContactRow | null) ?? null;
+  const contact =
+    contactReel && (await modeDemonstrationActif()) ? contactFictif(contactReel) : contactReel;
 
   const tasks = (taskRows ?? []) as TaskRow[];
   // Une tâche sans échéance passe après celles qui en ont une.
@@ -881,7 +900,10 @@ export async function getBuyerProfileDetail(
     nextTaskOverdue: Boolean(
       nextTask?.due_at && new Date(nextTask.due_at).getTime() < Date.now(),
     ),
-    activities: (activityRows ?? []) as ActivityRow[],
+    activities: activitesFictives(
+      (activityRows ?? []) as ActivityRow[],
+      await modeDemonstrationActif(),
+    ),
     auditEvents: (auditRows ?? []) as AuditEventRow[],
     auditIndisponible: Boolean(auditError),
     members,
@@ -933,7 +955,16 @@ export async function listBuyersForProperty(
   const { data: contactRows } = contactIds.length
     ? await supabase.from("contacts").select("*").in("id", contactIds)
     : { data: [] };
-  const contactById = new Map(((contactRows ?? []) as ContactRow[]).map((c) => [c.id, c]));
+  /* MODE DÉMONSTRATION : la substitution a lieu ICI, à la source, et non dans
+     les composants. Un écran oublié afficherait sinon la vraie donnée, et
+     `buyer-interests.tsx` — composant client — la recevrait en clair dans la
+     charge de page quoi qu'affiche l'écran. En remplaçant la ligne de contact
+     dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
+     message WhatsApp pré-rempli. */
+  const enDemonstration = await modeDemonstrationActif();
+  const contactById = new Map(
+    contactsFictifs((contactRows ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+  );
 
   const assigneesByProfile = new Map<string, string[]>();
   for (const a of ((assignmentRows ?? []) as BuyerAssignmentRow[])) {
@@ -1013,7 +1044,16 @@ export async function loadArchivedBuyers(): Promise<ContactArchive[]> {
     getMembersMap(),
   ]);
 
-  const contactById = new Map((contacts ?? []).map((c) => [c.id, c as ContactRow]));
+  /* MODE DÉMONSTRATION : la substitution a lieu ICI, à la source, et non dans
+     les composants. Un écran oublié afficherait sinon la vraie donnée, et
+     `buyer-interests.tsx` — composant client — la recevrait en clair dans la
+     charge de page quoi qu'affiche l'écran. En remplaçant la ligne de contact
+     dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
+     message WhatsApp pré-rempli. */
+  const enDemonstration = await modeDemonstrationActif();
+  const contactById = new Map(
+    contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+  );
 
   const interetsParProfil = new Map<string, number>();
   for (const i of (interests ?? []) as { buyer_profile_id: string | null }[]) {
