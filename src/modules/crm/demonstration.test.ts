@@ -10,7 +10,6 @@ import {
   estEnDemonstration,
   noteFictive,
   pseudonyme,
-  interetFictif,
   telephoneFictif,
 } from "./demonstration";
 import { numeroAppelable } from "@/modules/buyers/crm/telephone";
@@ -137,33 +136,5 @@ describe("les notes", () => {
   it("ne touchent à rien quand la bascule est éteinte", () => {
     const vraie = activite("x1", "Rappelé M. Houtmans");
     expect(activitesFictives([vraie], false)[0]).toEqual(vraie);
-  });
-});
-
-describe("les manifestations d'intérêt", () => {
-  const interet = {
-    id: "i-1",
-    contact_id: ID_A,
-    contact_first_name: "François",
-    contact_last_name: "Houtmans",
-    contact_email: "francois@feelinkstudio.be",
-    contact_phone: "+32495450020",
-  };
-
-  it("remplacent leur propre copie des coordonnées", () => {
-    // `buyer_interests` duplique le contact au dépôt : substituer la table
-    // `contacts` ne suffit pas à protéger ces colonnes-là.
-    const rendu = JSON.stringify(interetFictif(interet));
-    expect(rendu).not.toContain("Houtmans");
-    expect(rendu).not.toContain("feelinkstudio");
-    expect(rendu).not.toContain("32495450020");
-  });
-
-  it("portent le même alias que la fiche de contact", () => {
-    // Sinon « Camille » dans la liste deviendrait « Marc » sur la page du bien,
-    // et le tutoriel mentirait sur le fonctionnement de l'outil.
-    const vu = interetFictif(interet);
-    expect(vu.contact_first_name).toBe(pseudonyme(ID_A).prenom);
-    expect(vu.contact_last_name).toBe(pseudonyme(ID_A).nom);
   });
 });

@@ -86,6 +86,9 @@ const NAV_BAS: NavItem[] = [
   { href: "/crm/rendez-vous", label: "Agenda", icon: "◷" },
   { href: "/crm/taches", label: "Tâches", icon: "✓" },
   { href: "/crm/communications", label: "Communications", icon: "✉" },
+  /* La formation, juste avant les réglages : on y va rarement, mais on doit la
+     trouver sans la chercher le jour de son arrivée. */
+  { href: "/crm/tutoriel", label: "Tutoriel", icon: "▷" },
   { href: "/crm/parametres", label: "Paramètres", icon: "⚙" },
 ];
 
@@ -108,6 +111,11 @@ const NAV_COMMERCIAL: NavItem[] = [
      exception : cette porte-là n'est PAS fermée au commercial. Il prépare ses
      appels et ses visites avec le dossier du bien, et il a le code. */
   { href: "/briefs", label: "Briefs", icon: "▣", externe: true },
+  /* Le tutoriel AUSSI pour le commercial, et ce n'est pas une exception à la
+     règle ci-dessus : cette porte n'est pas fermée. C'est même lui qui en a le
+     plus besoin — il arrive souvent de l'extérieur de l'agence. La page
+     n'affiche aucune donnée de client. */
+  { href: "/crm/tutoriel", label: "Tutoriel", icon: "▷" },
 ];
 
 /**
