@@ -26,7 +26,6 @@ import {
 } from "@/modules/analytics/meta/conversions";
 import { conversionsDuTraitement } from "./conversions-du-traitement";
 import { signalContact, signalLeadQualifie, signalOffre } from "@/modules/analytics/meta/signaux";
-import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 /**
  * Actions serveur de MUTATION du CRM Acquéreurs. Elles délèguent aux fonctions
@@ -1095,7 +1094,7 @@ export async function chargerDossierAction(
   const { buyerProfileId, interestId } = parsed.data;
 
   const { items } = await loadBuyerList(
-    await peutVoirLesCoordonnees(session.roles),
+    canViewContactDetails(session.roles),
     undefined,
     buyerProfileId,
   );

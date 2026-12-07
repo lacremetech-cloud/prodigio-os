@@ -8,7 +8,6 @@ import { propertyLabel, valueBandLabel } from "@/modules/crm/labels";
 import type { KanbanLead } from "@/modules/crm/kanban";
 import { KanbanBoard } from "@/components/crm/pipeline/kanban-board";
 import { lireFiltrePipeline } from "@/modules/crm/pipeline-filtre";
-import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
@@ -24,7 +23,7 @@ export default async function PipelinePage({
   const recherche = typeof sp.q === "string" ? sp.q.slice(0, 120) : "";
   const filtre = lireFiltrePipeline(sp.filtre);
   const session = await requireCrmSession("/crm/mandats/pipeline");
-  const canView = await peutVoirLesCoordonnees(session.roles);
+  const canView = canViewContactDetails(session.roles);
   const canMove = canOperate(session.roles);
   const { leads } = await loadLeadBundle();
 

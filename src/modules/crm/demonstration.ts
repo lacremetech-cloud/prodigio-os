@@ -128,20 +128,26 @@ export function emailFictif(id: string): string {
 }
 
 /**
- * TÉLÉPHONE : LA FORME, JAMAIS UN NUMÉRO.
+ * TÉLÉPHONE : BIEN FORMÉ, POUR QUE LES BOUTONS VIVENT.
  *
- * On ne fabrique pas de numéro d'apparence composable. Aucune plage française
- * réservée à la fiction n'a pu être vérifiée auprès de l'Arcep, et inventer dix
- * chiffres crédibles revient à publier le numéro de quelqu'un : un spectateur
- * qui compose ce qu'il voit à l'écran appellerait un inconnu.
+ * Première version : on rendait le gabarit sans les chiffres, pour qu'aucun
+ * spectateur ne puisse composer ce qu'il voit. C'était prudent et c'était une
+ * erreur : `numeroAppelable()` refuse un numéro masqué, donc le bouton
+ * d'appel et le bouton WhatsApp devenaient inertes. Or ces deux boutons sont
+ * exactement ce qu'un tutoriel doit montrer — ils sont le geste quotidien du
+ * commercial. Un écran qui les désactive n'enseigne rien.
  *
- * On rend donc le gabarit — même largeur de colonne, même alignement, même
- * place à l'écran — sans les chiffres. Le mot « masqué » n'est pas décoratif :
- * `numeroAppelable()` refuse d'en faire un lien `tel:`, ce qui rend le bouton
- * d'appel inerte pendant la démonstration.
+ * On rend donc un numéro de forme valide, et volontairement transparent :
+ * `06 00 00 00 ..`. Aucun humain ne le prend pour un vrai, et tout le reste de
+ * l'interface se comporte comme en production.
+ *
+ * RÉSERVE ASSUMÉE : aucune plage française réservée à la fiction n'a pu être
+ * vérifiée auprès de l'Arcep. Ce numéro a donc une forme composable, même si
+ * son motif le signale comme factice.
  */
-export function telephoneFictif(): string {
-  return "06 •• •• •• •• masqué";
+export function telephoneFictif(graine = "0"): string {
+  const n = empreinte(graine) % 100;
+  return `06 00 00 00 ${String(n).padStart(2, "0")}`;
 }
 
 /* ---------------------------------------------------------------------------
@@ -199,7 +205,7 @@ export function contactFictif<T extends ContactSubstituable>(contact: T): T {
   if ("first_name" in contact) sortie.first_name = prenom;
   if ("last_name" in contact) sortie.last_name = nom;
   if ("email" in contact) sortie.email = contact.email == null ? null : emailFictif(contact.id);
-  if ("phone" in contact) sortie.phone = contact.phone == null ? null : telephoneFictif();
+  if ("phone" in contact) sortie.phone = contact.phone == null ? null : telephoneFictif(contact.id);
   if ("company_name" in contact) {
     sortie.company_name = contact.company_name == null ? null : societeFictive(contact.id);
   }
@@ -233,4 +239,52 @@ export function activitesFictives<T extends { id: string; body?: string | null }
   return activites.map((a) =>
     a.body == null || a.body === "" ? { ...a } : { ...a, body: noteFictive(a.id) },
   );
+}
+
+/* ---------------------------------------------------------------------------
+   LES MANIFESTATIONS D'INTÉRÊT PORTENT LEUR PROPRE COPIE DES COORDONNÉES.
+
+   `buyer_interests` duplique le nom, l'e-mail et le téléphone au moment du
+   dépôt — c'est voulu : on garde ce que la personne a écrit CE jour-là, même
+   si sa fiche de contact change ensuite. Substituer la table `contacts` ne
+   suffit donc pas : un écran qui lit ces colonnes-là afficherait la vraie
+   donnée. C'est le cas du panneau d'intérêts d'une page bien, qui est de
+   surcroît un composant client.
+
+   On sème sur `contact_id` quand il existe, pour que la manifestation et la
+   fiche portent le MÊME alias. Sans ça, « Camille Delaunay » dans la liste
+   deviendrait « Marc Garnier » sur la page du bien, et le tutoriel mentirait
+   sur le fonctionnement de l'outil.
+--------------------------------------------------------------------------- */
+export interface InteretSubstituable {
+  id: string;
+  contact_id?: string | null;
+  contact_first_name?: string | null;
+  contact_last_name?: string | null;
+  contact_email?: string | null;
+  contact_email_raw?: string | null;
+  contact_phone?: string | null;
+  contact_phone_raw?: string | null;
+}
+
+export function interetFictif<T extends InteretSubstituable>(interet: T): T {
+  const graine = interet.contact_id ?? interet.id;
+  const { prenom, nom } = pseudonyme(graine);
+  const sortie = { ...interet };
+  if ("contact_first_name" in interet) sortie.contact_first_name = prenom;
+  if ("contact_last_name" in interet) sortie.contact_last_name = nom;
+  for (const champ of ["contact_email", "contact_email_raw"] as const) {
+    if (champ in interet && interet[champ] != null) sortie[champ] = emailFictif(graine);
+  }
+  for (const champ of ["contact_phone", "contact_phone_raw"] as const) {
+    if (champ in interet && interet[champ] != null) sortie[champ] = telephoneFictif(graine);
+  }
+  return sortie;
+}
+
+export function interetsFictifs<T extends InteretSubstituable>(
+  interets: readonly T[],
+  actif: boolean,
+): T[] {
+  return actif ? interets.map(interetFictif) : [...interets];
 }

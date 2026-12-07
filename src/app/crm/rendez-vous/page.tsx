@@ -10,7 +10,6 @@ import { listAppointments } from "@/modules/calendar/queries";
 import type { BoardAppointment } from "@/components/crm/calendar/appointments-board";
 import { RendezVousView } from "@/components/crm/calendar/rendez-vous-view";
 import type { AgendaEvent } from "@/modules/calendar/agenda";
-import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -35,7 +34,7 @@ export default async function AppointmentsPage({
   // du bien n'en voit rien : il y trouvait une page vide dont le titre lui
   // promettait un agenda qui n'est pas le sien. Le sien, ce sont les visites.
   if (isCommercialOnly(session.roles)) redirect("/crm/visites");
-  const canView = await peutVoirLesCoordonnees(session.roles);
+  const canView = canViewContactDetails(session.roles);
   const canManage = canManageAppointments(session.roles);
   const rows = await listAppointments();
 

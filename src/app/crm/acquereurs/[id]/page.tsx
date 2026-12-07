@@ -60,7 +60,6 @@ import { etatFigePertinent } from "@/modules/buyers/crm/reprise";
 import { budgetARepeter } from "@/modules/buyers/crm/budget-affichage";
 import { budgetEffectif, libelleBudget } from "@/modules/buyers/crm/budget";
 import { CorrigerBudget } from "@/components/crm/buyers/corriger-budget";
-import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Fiche acquéreur" };
 
@@ -137,7 +136,7 @@ export default async function BuyerProfilePage({
       recherche: texte(nav.q),
     });
   const session = await requireCrmSession(`/crm/acquereurs/${id}`);
-  const canViewContacts = await peutVoirLesCoordonnees(session.roles);
+  const canViewContacts = canViewContactDetails(session.roles);
   const canOperateBuyers = canTreatBuyers(session.roles);
   /* L'AFFECTATION EST LIBRE, et cette page était la dernière à l'ignorer.
      Elle demandait `canOperate` — administrateur, manager ou setter — donc un

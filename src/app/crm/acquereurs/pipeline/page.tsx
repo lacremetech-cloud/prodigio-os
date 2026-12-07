@@ -25,7 +25,6 @@ import {
   lireQualificationFiltre,
   qualificationCorrespond,
 } from "@/modules/buyers/crm/qualification-filtre";
-import { peutVoirLesCoordonnees } from "@/modules/crm/demonstration.server";
 
 export const metadata: Metadata = { title: "Pipeline Acquéreurs" };
 
@@ -49,7 +48,7 @@ export default async function BuyersPipelinePage({
 }) {
   const session = await requireCrmSession("/crm/acquereurs/pipeline");
   const params = await searchParams;
-  const canViewContacts = await peutVoirLesCoordonnees(session.roles);
+  const canViewContacts = canViewContactDetails(session.roles);
   const canMove = canTreatBuyers(session.roles);
 
   const { items, members, projets } = await loadBuyerList(canViewContacts);

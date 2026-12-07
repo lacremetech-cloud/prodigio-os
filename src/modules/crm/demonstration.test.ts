@@ -10,6 +10,7 @@ import {
   estEnDemonstration,
   noteFictive,
   pseudonyme,
+  interetFictif,
   telephoneFictif,
 } from "./demonstration";
 import { numeroAppelable } from "@/modules/buyers/crm/telephone";
@@ -82,12 +83,17 @@ describe("un contact substitué ne laisse rien filtrer", () => {
     expect(emailFictif(ID_A).endsWith("@example.com")).toBe(true);
   });
 
-  it("ne fabrique aucun numéro composable", () => {
-    // La garantie est double : la chaîne ne contient pas dix chiffres, et
-    // `numeroAppelable` refuse d'en faire un lien d'appel.
-    const faux = telephoneFictif();
-    expect(faux.replace(/\D/g, "").length).toBeLessThan(10);
-    expect(numeroAppelable(faux)).toBeNull();
+  it("rend un numéro bien formé, pour que les boutons d'appel vivent", () => {
+    // Première version : un gabarit sans chiffres. `numeroAppelable` le
+    // refusait, donc le bouton d'appel et le bouton WhatsApp devenaient
+    // inertes — or ce sont eux qu'un tutoriel doit montrer.
+    const faux = telephoneFictif(ID_A);
+    expect(faux.replace(/\D/g, "")).toHaveLength(10);
+    expect(numeroAppelable(faux)).not.toBeNull();
+  });
+
+  it("choisit un motif que personne ne prend pour un vrai numéro", () => {
+    expect(telephoneFictif(ID_A)).toMatch(/^06 00 00 00 \d{2}$/);
   });
 
   it("laisse un champ vide vide, plutôt que d'inventer une donnée", () => {
@@ -131,5 +137,33 @@ describe("les notes", () => {
   it("ne touchent à rien quand la bascule est éteinte", () => {
     const vraie = activite("x1", "Rappelé M. Houtmans");
     expect(activitesFictives([vraie], false)[0]).toEqual(vraie);
+  });
+});
+
+describe("les manifestations d'intérêt", () => {
+  const interet = {
+    id: "i-1",
+    contact_id: ID_A,
+    contact_first_name: "François",
+    contact_last_name: "Houtmans",
+    contact_email: "francois@feelinkstudio.be",
+    contact_phone: "+32495450020",
+  };
+
+  it("remplacent leur propre copie des coordonnées", () => {
+    // `buyer_interests` duplique le contact au dépôt : substituer la table
+    // `contacts` ne suffit pas à protéger ces colonnes-là.
+    const rendu = JSON.stringify(interetFictif(interet));
+    expect(rendu).not.toContain("Houtmans");
+    expect(rendu).not.toContain("feelinkstudio");
+    expect(rendu).not.toContain("32495450020");
+  });
+
+  it("portent le même alias que la fiche de contact", () => {
+    // Sinon « Camille » dans la liste deviendrait « Marc » sur la page du bien,
+    // et le tutoriel mentirait sur le fonctionnement de l'outil.
+    const vu = interetFictif(interet);
+    expect(vu.contact_first_name).toBe(pseudonyme(ID_A).prenom);
+    expect(vu.contact_last_name).toBe(pseudonyme(ID_A).nom);
   });
 });

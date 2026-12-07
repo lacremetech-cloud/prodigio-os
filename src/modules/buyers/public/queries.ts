@@ -2,6 +2,8 @@ import "server-only";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMembersMap, memberDisplayName, type MemberInfo } from "@/modules/crm/data/queries";
+import { interetsFictifs } from "@/modules/crm/demonstration";
+import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import type {
   BuyerInterestRow,
   PropertyPublicConfigRow,
@@ -98,7 +100,14 @@ export async function listBuyerInterests(propertyId: string): Promise<BuyerInter
     .select("*")
     .eq("property_id", propertyId)
     .order("created_at", { ascending: false });
-  const rows = Array.isArray(data) ? (data as BuyerInterestRow[]) : [];
+  /* `buyer_interests` porte sa propre copie du nom, de l'e-mail et du
+     telephone : substituer la table `contacts` ne les atteint pas. Le panneau
+     d'interets d'une page bien lit ces colonnes-la, et c'est un composant
+     CLIENT — la vraie donnee partirait dans la charge de page. */
+  const rows = interetsFictifs(
+    Array.isArray(data) ? (data as BuyerInterestRow[]) : [],
+    await modeDemonstrationActif(),
+  );
 
   let members: Map<string, MemberInfo> = new Map();
   if (rows.some((r) => r.reviewed_by)) {
