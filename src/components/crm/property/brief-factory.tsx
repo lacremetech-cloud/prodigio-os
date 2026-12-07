@@ -564,10 +564,10 @@ export function BriefFactory({
               : "Le bien est créé en brouillon (préparation à lancer). Il n’est ni publié, ni diffusé."}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Link href={`/crm/biens/${created.propertyId}`} className="crm-btn crm-btn--primaire">
+            <Link prefetch={false} href={`/crm/biens/${created.propertyId}`} className="crm-btn crm-btn--primaire">
               Ouvrir le cockpit du bien
             </Link>
-            <Link href="/crm/biens" className="crm-btn">
+            <Link prefetch={false} href="/crm/biens" className="crm-btn">
               Retour au portefeuille
             </Link>
           </div>

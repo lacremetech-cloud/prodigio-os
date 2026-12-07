@@ -47,7 +47,7 @@ export default async function VisitesPage() {
             geste.
           </p>
         </div>
-        <Link href="/crm/acquereurs" className="crm-btn crm-btn--sm">
+        <Link prefetch={false} href="/crm/acquereurs" className="crm-btn crm-btn--sm">
           ◉ Mes leads
         </Link>
       </header>
@@ -97,7 +97,7 @@ function Bloc({
           <ul className="flex flex-col gap-1.5">
             {g.visites.map((v) => (
               <li key={v.taskId}>
-                <Link
+                <Link prefetch={false}
                   href={`/crm/acquereurs/${v.buyerProfileId}`}
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] border border-[var(--crm-line-soft)] bg-[var(--crm-panel-2)] px-3 py-2.5 transition-colors hover:border-[var(--crm-line-hover)]"
                   style={attenue ? { opacity: 0.75 } : undefined}

@@ -256,7 +256,7 @@ export default async function LeadDetailPage({
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       {/* En-tête */}
       <div className="flex flex-col gap-3">
-        <Link href={retour} className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
+        <Link prefetch={false} href={retour} className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
           ← {libelleRetour}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">

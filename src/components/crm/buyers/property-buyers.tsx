@@ -40,7 +40,7 @@ export function PropertyBuyersPanel({ rows }: { rows: PropertyBuyerRow[] }) {
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <Link
+                  <Link prefetch={false}
                     href={`/crm/acquereurs/${profile.id}`}
                     className="crm-wrap text-sm font-medium text-[var(--crm-text)] hover:text-[var(--crm-azur)]"
                   >

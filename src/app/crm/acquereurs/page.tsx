@@ -89,7 +89,7 @@ export default async function BuyersInboxPage({
               compteur — cet écran est le chemin chaud du commercial, il ne
               mérite pas une requête de plus pour un nombre décoratif. */}
           {canArchiveBuyer(session.roles) ? (
-            <Link
+            <Link prefetch={false}
               href="/crm/acquereurs/archives"
               className="crm-btn crm-btn--sm crm-btn--ghost"
             >

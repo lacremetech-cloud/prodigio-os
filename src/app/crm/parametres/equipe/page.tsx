@@ -26,7 +26,7 @@ export default async function TeamPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-4">
-        <Link
+        <Link prefetch={false}
           href="/crm/parametres"
           className="text-sm text-[var(--crm-text-dim)] underline-offset-4 hover:text-[var(--crm-text)] hover:underline"
         >

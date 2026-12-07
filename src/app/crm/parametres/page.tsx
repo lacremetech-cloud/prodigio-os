@@ -104,7 +104,7 @@ export default async function SettingsPage() {
               ouvrir Supabase.
             </p>
           </div>
-          <Link href="/crm/parametres/equipe" className="crm-btn crm-btn--primaire shrink-0">
+          <Link prefetch={false} href="/crm/parametres/equipe" className="crm-btn crm-btn--primaire shrink-0">
             Gérer l’équipe
           </Link>
         </section>
@@ -122,7 +122,7 @@ export default async function SettingsPage() {
               n’est codée en dur.
             </p>
           </div>
-          <Link href="/crm/parametres/regles-economiques" className="crm-btn crm-btn--primaire shrink-0">
+          <Link prefetch={false} href="/crm/parametres/regles-economiques" className="crm-btn crm-btn--primaire shrink-0">
             Configurer
           </Link>
         </section>
@@ -139,7 +139,7 @@ export default async function SettingsPage() {
               de chaque bien. Versionnées, jamais effacées. Réservé aux administrateurs.
             </p>
           </div>
-          <Link href="/crm/pilotage/donnees" className="crm-btn crm-btn--primaire shrink-0">
+          <Link prefetch={false} href="/crm/pilotage/donnees" className="crm-btn crm-btn--primaire shrink-0">
             Saisir
           </Link>
         </section>
@@ -155,7 +155,7 @@ export default async function SettingsPage() {
             réelles. Les jetons restent chiffrés côté serveur.
           </p>
         </div>
-        <Link href="/crm/parametres/calendrier" className="crm-btn shrink-0">
+        <Link prefetch={false} href="/crm/parametres/calendrier" className="crm-btn shrink-0">
           Gérer mon calendrier
         </Link>
       </section>

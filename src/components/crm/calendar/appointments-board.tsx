@@ -169,7 +169,7 @@ export function AppointmentsBoard({
               <ul className="flex flex-col gap-2">
                 {section.items.map((a) => (
                   <li key={a.id}>
-                    <Link
+                    <Link prefetch={false}
                       href={`/crm/mandats/${a.opportunityId}${contexte}`}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--crm-line-soft)] bg-[var(--crm-panel)] px-4 py-3 transition-colors hover:border-[var(--crm-line)] hover:bg-[var(--crm-panel-2)]"
                     >

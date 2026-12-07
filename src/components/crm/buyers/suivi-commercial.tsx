@@ -240,7 +240,7 @@ export function SuiviCommercial({
 /** Lien de repli quand le bloc n'est pas modifiable (dossier clos). */
 export function SuiviClos({ href }: { href: string }) {
   return (
-    <Link href={href} className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
+    <Link prefetch={false} href={href} className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
       Voir l’historique complet
     </Link>
   );

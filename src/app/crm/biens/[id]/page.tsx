@@ -132,7 +132,7 @@ export default async function PropertyCockpitPage({
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       {/* Fil d'Ariane */}
-      <Link href={retour} className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
+      <Link prefetch={false} href={retour} className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
         ← Portefeuille des biens
       </Link>
 
@@ -192,7 +192,7 @@ export default async function PropertyCockpitPage({
             title="Dossiers acquéreurs"
             subtitle="Les acquéreurs intéressés par ce bien. Ouvrez un dossier pour le suivi complet."
             action={
-              <Link href="/crm/acquereurs" className="crm-btn crm-btn--sm crm-btn--ghost">
+              <Link prefetch={false} href="/crm/acquereurs" className="crm-btn crm-btn--sm crm-btn--ghost">
                 Tous les acquéreurs
               </Link>
             }
@@ -335,7 +335,7 @@ export default async function PropertyCockpitPage({
                 </p>
               ) : null}
               {p.opportunity_id ? (
-                <Link
+                <Link prefetch={false}
                   href={`/crm/mandats/${p.opportunity_id}`}
                   className="crm-btn crm-btn--sm mt-1 self-start"
                 >

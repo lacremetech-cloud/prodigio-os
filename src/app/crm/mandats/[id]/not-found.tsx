@@ -10,7 +10,7 @@ export default function LeadNotFound() {
       <p className="text-sm text-[var(--crm-text-dim)]">
         Ce dossier n’existe pas ou n’est pas accessible avec votre rôle.
       </p>
-      <Link href="/crm/mandats" className="crm-btn crm-btn--sm">
+      <Link prefetch={false} href="/crm/mandats" className="crm-btn crm-btn--sm">
         Retour aux leads
       </Link>
     </div>

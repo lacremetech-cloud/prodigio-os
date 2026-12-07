@@ -40,7 +40,7 @@ export default async function NewPropertyFromBriefPage() {
       />
 
       <p className="crm-wrap text-[11px] text-[var(--crm-text-faint)]">
-        <Link href="/crm/biens" className="underline">
+        <Link prefetch={false} href="/crm/biens" className="underline">
           Revenir au portefeuille
         </Link>
       </p>

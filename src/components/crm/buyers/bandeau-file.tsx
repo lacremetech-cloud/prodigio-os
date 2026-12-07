@@ -43,7 +43,7 @@ export function BandeauFile({
       {nonQualifies > 0 ? (
         <>
           {" — "}
-          <Link href={lien} className="crm-bandeau-file__lien">
+          <Link prefetch={false} href={lien} className="crm-bandeau-file__lien">
             {nonQualifies} non qualifiée{nonQualifies === 1 ? "" : "s"} hors traitement
           </Link>
         </>

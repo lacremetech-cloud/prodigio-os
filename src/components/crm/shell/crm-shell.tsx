@@ -267,7 +267,7 @@ function NavLinks({
  */
 function Brand({ espace }: { espace: string }) {
   return (
-    <Link href="/crm" className="block">
+    <Link prefetch={false} href="/crm" className="block">
       {/*
         Le logo de marque, en blanc : il ne vit que sur la barre laterale
         anthracite, donc une seule version suffit. Sur une surface claire il

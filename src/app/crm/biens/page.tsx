@@ -111,7 +111,7 @@ export default async function PropertiesPortfolioPage({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SectionTitle eyebrow="Fabrique de biens" title="Portefeuille des biens" />
         {canCreate ? (
-          <Link href="/crm/biens/nouveau" className="crm-btn crm-btn--sm">
+          <Link prefetch={false} href="/crm/biens/nouveau" className="crm-btn crm-btn--sm">
             Créer un bien à partir d’un brief
           </Link>
         ) : null}
@@ -171,7 +171,7 @@ export default async function PropertiesPortfolioPage({
             <button type="submit" className="crm-btn crm-btn--sm">
               Filtrer
             </button>
-            <Link href="/crm/biens" className="crm-btn crm-btn--sm crm-btn--ghost">
+            <Link prefetch={false} href="/crm/biens" className="crm-btn crm-btn--sm crm-btn--ghost">
               Réinitialiser
             </Link>
           </form>
@@ -221,7 +221,7 @@ function PropertyCard({
 
   return (
     <li className="crm-panel flex min-w-0 flex-col overflow-hidden crm-fade-in">
-      <Link
+      <Link prefetch={false}
         href={`/crm/biens/${p.id}${contexte}`}
         aria-hidden={couverture ? undefined : true}
         tabIndex={-1}
@@ -244,7 +244,7 @@ function PropertyCard({
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link
+          <Link prefetch={false}
             href={`/crm/biens/${p.id}${contexte}`}
             className="crm-wrap text-[17px] font-bold text-[var(--crm-text)] hover:text-[var(--crm-univers)]"
           >
@@ -292,7 +292,7 @@ function PropertyCard({
         <p className="text-[11px] crm-aging--frais">✔ Prêt à lancer</p>
       ) : null}
 
-      <Link href={`/crm/biens/${p.id}${contexte}`} className="crm-btn crm-btn--sm crm-btn--ghost mt-auto self-start">
+      <Link prefetch={false} href={`/crm/biens/${p.id}${contexte}`} className="crm-btn crm-btn--sm crm-btn--ghost mt-auto self-start">
         Ouvrir le cockpit
       </Link>
       </div>

@@ -140,7 +140,7 @@ export default async function LeadsInboxPage({
       {totalPages > 1 ? (
         <nav className="flex items-center justify-center gap-2" aria-label="Pagination">
           {current > 1 ? (
-            <Link href={pageHref(current - 1)} className="crm-btn crm-btn--sm">
+            <Link prefetch={false} href={pageHref(current - 1)} className="crm-btn crm-btn--sm">
               ← Précédent
             </Link>
           ) : null}
@@ -148,7 +148,7 @@ export default async function LeadsInboxPage({
             Page {current} / {totalPages}
           </span>
           {current < totalPages ? (
-            <Link href={pageHref(current + 1)} className="crm-btn crm-btn--sm">
+            <Link prefetch={false} href={pageHref(current + 1)} className="crm-btn crm-btn--sm">
               Suivant →
             </Link>
           ) : null}

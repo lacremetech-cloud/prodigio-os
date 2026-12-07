@@ -41,7 +41,7 @@ function TaskSection({
             <div className="min-w-0">
               <p className="crm-wrap text-sm font-medium text-[var(--crm-text)]">{task.title}</p>
               <p className="crm-ellipsis text-xs text-[var(--crm-text-faint)]">
-                <Link href={href} className="hover:text-[var(--crm-text)]">
+                <Link prefetch={false} href={href} className="hover:text-[var(--crm-text)]">
                   {contactLabel}
                   {city ? ` · ${city}` : ""}
                 </Link>

@@ -35,7 +35,7 @@ export default async function ContactsArchivesPage() {
               : `Contacts archivés (${archives.length})`
           }
         />
-        <Link href="/crm/acquereurs" className="crm-btn crm-btn--sm crm-btn--ghost">
+        <Link prefetch={false} href="/crm/acquereurs" className="crm-btn crm-btn--sm crm-btn--ghost">
           ← Retour aux acquéreurs
         </Link>
       </div>
@@ -57,7 +57,7 @@ export default async function ContactsArchivesPage() {
             {archives.map((a) => (
               <li key={a.buyerProfileId} className="crm-ligne flex flex-col gap-2 p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link
+                  <Link prefetch={false}
                     href={`/crm/acquereurs/${a.buyerProfileId}`}
                     className="crm-lien-fiche font-semibold"
                   >

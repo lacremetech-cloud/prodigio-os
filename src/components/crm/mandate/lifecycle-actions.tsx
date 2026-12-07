@@ -472,7 +472,7 @@ export function MandateManager({
             <BlockingNotice canAct={canManagePartners}>
               Aucune règle économique active. Un administrateur doit définir une règle
               applicable (par partenaire / segment) avant toute proposition.{" "}
-              <Link href="/crm/parametres/regles-economiques" className="underline">
+              <Link prefetch={false} href="/crm/parametres/regles-economiques" className="underline">
                 Configurer les règles
               </Link>
             </BlockingNotice>
@@ -704,7 +704,7 @@ function BlockingNotice({ children, canAct }: { children: React.ReactNode; canAc
     <div className="rounded-[10px] border border-[var(--crm-line)] bg-[var(--crm-panel)] p-3">
       <p className="crm-wrap text-xs text-[var(--crm-text-dim)]">{children}</p>
       {canAct ? (
-        <Link href="/crm/parametres/regles-economiques" className="mt-2 inline-block text-xs text-[var(--crm-gold)] underline">
+        <Link prefetch={false} href="/crm/parametres/regles-economiques" className="mt-2 inline-block text-xs text-[var(--crm-gold)] underline">
           Ouvrir la configuration
         </Link>
       ) : (
@@ -864,7 +864,7 @@ export function PropertyHandoff({
     return (
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm crm-aging--frais">Bien créé dans Prodigio.</span>
-        <Link href={`/crm/biens/${propertyId}`} className="crm-btn crm-btn--sm">
+        <Link prefetch={false} href={`/crm/biens/${propertyId}`} className="crm-btn crm-btn--sm">
           Ouvrir la page du bien
         </Link>
       </div>

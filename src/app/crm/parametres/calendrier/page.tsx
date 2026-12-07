@@ -120,7 +120,7 @@ export default async function CalendarSettingsPage({
       </section>
 
       <div>
-        <Link href="/crm/parametres" className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
+        <Link prefetch={false} href="/crm/parametres" className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
           ← Retour aux paramètres
         </Link>
       </div>

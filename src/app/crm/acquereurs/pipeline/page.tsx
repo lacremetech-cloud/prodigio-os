@@ -184,7 +184,7 @@ export default async function BuyersPipelinePage({
             return ligne.qualification !== "non_qualifie";
           }).length;
           return (
-            <Link
+            <Link prefetch={false}
               key={f.signal}
               href={`/crm/acquereurs/pipeline${ecrireNavigation({
                 projets: selection,
@@ -218,7 +218,7 @@ export default async function BuyersPipelinePage({
               dansLeSignal(i) && budgetCorrespond(toInboxRow(i), b.value),
           ).length;
           return (
-            <Link
+            <Link prefetch={false}
               key={b.value}
               href={`/crm/acquereurs/pipeline${ecrireNavigation({
                 projets: selection,
@@ -260,7 +260,7 @@ export default async function BuyersPipelinePage({
             return ligne.qualification !== "non_qualifie";
           }).length;
           return (
-            <Link
+            <Link prefetch={false}
               key={q.value}
               href={`/crm/acquereurs/pipeline${ecrireNavigation({
                 projets: selection,

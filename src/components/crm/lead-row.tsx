@@ -41,7 +41,7 @@ export function LeadRow({
   const dueToday = isDueToday(lead);
 
   return (
-    <Link
+    <Link prefetch={false}
       href={`/crm/mandats/${lead.opportunityId}${contexte}`}
       className="group flex flex-col gap-3 rounded-[12px] border border-[var(--crm-line)] bg-[var(--crm-panel)] p-4 transition-colors hover:border-[var(--crm-line-hover)] hover:bg-[var(--crm-panel-2)] sm:flex-row sm:items-center sm:gap-4"
     >

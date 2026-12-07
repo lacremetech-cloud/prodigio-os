@@ -242,7 +242,7 @@ export default async function BuyerProfilePage({
         y avait une action en attente.
       */}
       <header className="crm-panel flex flex-col gap-3 p-4">
-        <Link
+        <Link prefetch={false}
           href={retour}
           className="w-fit text-xs font-medium text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]"
         >
@@ -591,7 +591,7 @@ export default async function BuyerProfilePage({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <Link
+                        <Link prefetch={false}
                           href={`/crm/biens/${i.property_id}?interet=${i.id}`}
                           className="crm-wrap text-sm font-medium text-[var(--crm-text)] hover:text-[var(--crm-gold)]"
                         >

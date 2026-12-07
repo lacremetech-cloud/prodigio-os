@@ -35,7 +35,7 @@ export function AccesReserve() {
         <p className="mt-2 text-sm text-[var(--crm-text-dim)]">
           Le pilotage pub — commissions, parts et coûts — est réservé aux administrateurs.
         </p>
-        <Link href="/crm" className="mt-4 inline-block text-sm text-[var(--crm-univers)] underline">
+        <Link prefetch={false} href="/crm" className="mt-4 inline-block text-sm text-[var(--crm-univers)] underline">
           ← Retour à l’accueil
         </Link>
       </div>

@@ -361,7 +361,7 @@ function Card({
           </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <Link href={`/crm/mandats/${lead.opportunityId}${contexte}`} className="min-w-0">
+          <Link prefetch={false} href={`/crm/mandats/${lead.opportunityId}${contexte}`} className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="crm-ellipsis text-sm font-medium text-[var(--crm-text)]" title={lead.name}>{lead.name}</span>
               {lead.highPotential ? <Chip variant="gold">★</Chip> : null}
@@ -418,7 +418,7 @@ function Card({
         <div className="rounded-[8px] border border-[var(--crm-line-soft)] bg-[var(--crm-panel)] p-2">
           <p className="crm-wrap text-[11px] text-[var(--crm-text-dim)]">{notice.text}</p>
           {notice.action ? (
-            <Link href={`/crm/mandats/${lead.opportunityId}${contexte}`} className="mt-1 inline-block text-[11px] text-[var(--crm-gold)] underline">
+            <Link prefetch={false} href={`/crm/mandats/${lead.opportunityId}${contexte}`} className="mt-1 inline-block text-[11px] text-[var(--crm-gold)] underline">
               {notice.action === "mandat" ? "Ouvrir le dossier (mandat)" : "Ouvrir le dossier (résultat)"}
             </Link>
           ) : null}

@@ -29,7 +29,7 @@ export default async function EconomicRulesPage() {
           <p className="mt-2 text-sm text-[var(--crm-text-dim)]">
             Seul un administrateur administre les règles économiques et les organisations porteuses.
           </p>
-          <Link href="/crm/parametres" className="mt-4 inline-block text-sm text-[var(--crm-gold)] underline">
+          <Link prefetch={false} href="/crm/parametres" className="mt-4 inline-block text-sm text-[var(--crm-gold)] underline">
             ← Retour aux paramètres
           </Link>
         </div>
@@ -47,7 +47,7 @@ export default async function EconomicRulesPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <header>
-        <Link href="/crm/parametres" className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
+        <Link prefetch={false} href="/crm/parametres" className="text-xs text-[var(--crm-text-dim)] hover:text-[var(--crm-text)]">
           ← Paramètres
         </Link>
         <p className="crm-eyebrow mt-2">Administration</p>
