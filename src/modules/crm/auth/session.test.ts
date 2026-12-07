@@ -19,8 +19,18 @@ vi.mock("@/lib/supabase/server", () => ({
 
 function fakeClient(user: { id: string; email: string } | null, roles: string[]) {
   return {
-    auth: { getUser: async () => ({ data: { user } }) },
-    rpc: async (fn: string) => (fn === "crm_active_roles" ? { data: roles } : { data: null }),
+    // `getClaims` a remplacé `getUser` : la signature du jeton est vérifiée
+    // localement (ES256) au lieu d'un aller-retour au serveur Auth.
+    auth: {
+      getClaims: async () => ({
+        data: user ? { claims: { sub: user.id, email: user.email } } : null,
+      }),
+    },
+    // Les rôles et la photo arrivent désormais par une seule lecture.
+    rpc: async (fn: string) =>
+      fn === "crm_session_bootstrap"
+        ? { data: [{ roles, avatar_url: null }] }
+        : { data: null },
   };
 }
 
@@ -47,6 +57,26 @@ describe("requireCrmSession", () => {
       fakeClient({ id: "u1", email: "sans-role@prodigio.fr" }, []),
     );
     await expect(requireCrmSession()).rejects.toThrow("REDIRECT:/acces");
+  });
+
+  it("refuse un jeton dont la signature ne tient pas", async () => {
+    // Depuis que la vérification est locale (ES256), c'est `getClaims` qui
+    // rejette un jeton falsifié. Vérifié aussi de bout en bout : un jeton
+    // réécrit pour se présenter comme l'administrateur est renvoyé vers la
+    // connexion. Ce test garde la garde côté code si quelqu'un remplace un
+    // jour `getClaims` par une simple lecture de la charge utile.
+    createSupabaseServerClient.mockResolvedValue({
+      auth: {
+        getClaims: async () => ({
+          data: null,
+          error: new Error("Invalid JWT signature"),
+        }),
+      },
+      rpc: async () => ({ data: [{ roles: ["administrateur"], avatar_url: null }] }),
+    });
+    await expect(requireCrmSession("/crm")).rejects.toThrow(
+      "REDIRECT:/connexion?redirect=%2Fcrm",
+    );
   });
 
   it("autorise un utilisateur disposant d'un rôle actif", async () => {

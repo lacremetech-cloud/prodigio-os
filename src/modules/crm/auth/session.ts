@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { clesDeSignature } from "@/lib/supabase/jwks";
 import { hasCrmAccess, type CrmRole } from "./roles";
 
 /**
@@ -21,32 +22,42 @@ export interface CrmSession {
  * seul). `cache()` évite les allers-retours multiples dans un même rendu.
  */
 export const getCrmSession = cache(async (): Promise<CrmSession | null> => {
+  const cles = await clesDeSignature();
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
 
-  // Rôles actifs de l'utilisateur (fonction SECURITY DEFINER, sûre).
-  const { data } = await supabase.rpc("crm_active_roles");
-  const roles = Array.isArray(data) ? (data as string[]) : [];
+  // Signature vérifiée sur place (ES256), sans interroger le serveur Auth.
+  // Voir `src/lib/supabase/middleware.ts` pour ce que ce choix implique.
+  const { data: jeton } = await supabase.auth.getClaims(undefined, {
+    keys: cles,
+  });
+  const identifiant = jeton?.claims?.sub;
+  if (typeof identifiant !== "string" || identifiant === "") return null;
 
-  // La photo ne doit jamais empêcher d'entrer : si la lecture échoue, on
-  // retombe sur les initiales plutôt que de refuser la session.
-  let avatarUrl: string | null = null;
-  try {
-    const { data: avatars } = await supabase.rpc("crm_list_member_avatars");
-    if (Array.isArray(avatars)) {
-      const mien = (avatars as { user_id: string; avatar_url: string | null }[]).find(
-        (a) => a.user_id === user.id,
-      );
-      avatarUrl = mien?.avatar_url ?? null;
-    }
-  } catch {
-    avatarUrl = null;
-  }
+  /*
+   * UNE SEULE LECTURE POUR LES RÔLES ET LA PHOTO.
+   *
+   * C'étaient deux appels : `crm_active_roles()` puis
+   * `crm_list_member_avatars()`, qui rapatriait la photo de TOUS les membres
+   * pour n'en garder qu'une. Deux allers-retours réseau, sur chaque page, pour
+   * deux lectures de la même table.
+   *
+   * En cas d'échec, on ne rend aucun rôle : la porte se ferme, elle ne s'ouvre
+   * pas. `requireCrmSession` renverra alors vers l'écran « accès non
+   * autorisé », ce qui est le bon comportement si la base est injoignable.
+   */
+  const { data: ouverture } = await supabase.rpc("crm_session_bootstrap");
+  const ligne = Array.isArray(ouverture) ? ouverture[0] : null;
+  const roles = Array.isArray(ligne?.roles) ? (ligne.roles as string[]) : [];
+  const avatarUrl = ligne?.avatar_url ?? null;
 
-  return { userId: user.id, email: user.email ?? null, roles, avatarUrl };
+  const courriel = jeton?.claims?.email;
+
+  return {
+    userId: identifiant,
+    email: typeof courriel === "string" ? courriel : null,
+    roles,
+    avatarUrl,
+  };
 });
 
 /**

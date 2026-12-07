@@ -1668,6 +1668,13 @@ export interface Database {
     Functions: {
       submit_mandate_funnel: { Args: { payload: Json }; Returns: Json };
       crm_active_roles: { Args: Record<string, never>; Returns: string[] };
+      crm_session_bootstrap: {
+        Args: Record<string, never>;
+        Returns: {
+          roles: string[];
+          avatar_url: string | null;
+        }[];
+      };
       crm_has_access: { Args: Record<string, never>; Returns: boolean };
       /** Remplacée par `crm_list_members_v2`. Conservée le temps qu'un
           `drop function` puisse être passé ; plus aucun appel ne la vise. */
