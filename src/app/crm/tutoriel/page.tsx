@@ -13,6 +13,7 @@ import {
   VIDEO_TUTORIEL,
   type EtapeExpliquee,
 } from "@/modules/crm/tutoriel";
+import Image from "next/image";
 
 export const metadata: Metadata = { title: "Tutoriel" };
 
@@ -288,6 +289,25 @@ export default async function TutorielPage() {
             <Titre>{lecon.titre}</Titre>
           </div>
           <p className="mb-3 mt-1.5 text-xs text-[var(--crm-text-faint)]">{lecon.objectif}</p>
+          {/* La capture vient AVANT le texte : on reconnaît l'écran dont on
+              parle, puis on lit. L'inverse oblige à relire une fois l'image
+              vue. `unoptimized` parce que ces images sont déjà en webp à la
+              bonne largeur — les repasser à la moulinette ne gagnerait rien. */}
+          {lecon.illustration ? (
+            <figure className="mb-4">
+              <Image
+                src={`/tutoriel/${lecon.illustration.fichier}`}
+                alt={lecon.illustration.alt}
+                width={1600}
+                height={1000}
+                unoptimized
+                className="w-full rounded-[10px] border border-[var(--crm-line-soft)]"
+              />
+              <figcaption className="mt-2 text-xs leading-relaxed text-[var(--crm-text-faint)]">
+                {lecon.illustration.legende}
+              </figcaption>
+            </figure>
+          ) : null}
           <div className="flex flex-col gap-2.5">
             {lecon.paragraphes.map((p) => (
               <p key={p} className="crm-wrap text-sm leading-relaxed text-[var(--crm-text-dim)]">

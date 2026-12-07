@@ -75,6 +75,26 @@ export function lienIntegrationLoom(lien: string | null | undefined): string | n
    LE RÉCIT — dans l'ordre d'une journée.
    =========================================================================== */
 
+/**
+ * UNE CAPTURE D'ÉCRAN DE LA LEÇON.
+ *
+ * Toutes ont été prises sur la production **en mode démonstration** : les noms,
+ * les e-mails et les téléphones qu'on y lit sont fabriqués. Aucune n'expose un
+ * acquéreur réel, et c'est vérifié à la prise — le HTML rendu est relu à la
+ * recherche d'une adresse ou d'un numéro réel avant que l'image ne soit gardée.
+ *
+ * Elles se refont avec le même compte de démonstration le jour où l'interface
+ * change. Une capture périmée vaut mieux qu'aucune, mais pas longtemps.
+ */
+export interface Illustration {
+  /** Fichier dans `public/tutoriel/`. */
+  fichier: string;
+  /** Description pour qui n'affiche pas les images, ou ne les voit pas. */
+  alt: string;
+  /** Ce qu'il faut regarder sur l'image. Affiché dessous, en petit. */
+  legende: string;
+}
+
 export interface Lecon {
   titre: string;
   /** Ce que la personne saura faire après ce passage. */
@@ -82,6 +102,7 @@ export interface Lecon {
   paragraphes: string[];
   /** Gestes concrets, numérotés à l'écran. */
   gestes?: string[];
+  illustration?: Illustration;
 }
 
 /**
@@ -92,6 +113,12 @@ export interface Lecon {
 export const LECONS: Lecon[] = [
   {
     titre: "À quoi sert cet outil",
+    illustration: {
+      fichier: "boite-de-reception.webp",
+      alt: "La boîte de réception du CRM : la liste des acquéreurs, avec leur budget, leur étape et le bouton d'appel.",
+      legende:
+        "Voilà ce que remplace le carnet : tout le monde au même endroit, et qui attend une réponse se voit.",
+    },
     objectif: "Comprendre ce que le CRM remplace, avant d'apprendre à s'en servir.",
     paragraphes: [
       "Quand quelqu'un s'intéresse à un bien, il remplit un formulaire sur la page du bien. Sa demande arrive ici, dans le CRM. Sans cet outil, elle arriverait par courriel et finirait dans un carnet : c'est ainsi qu'on rappelle deux fois la même personne, et qu'on en oublie une autre pendant trois semaines.",
@@ -101,6 +128,12 @@ export const LECONS: Lecon[] = [
   },
   {
     titre: "Les trois mots à ne pas confondre",
+    illustration: {
+      fichier: "fiche-acquereur.webp",
+      alt: "La fiche d'un acquéreur, avec l'étape de traitement et la qualification côte à côte.",
+      legende:
+        "L'étape dit où en est la conversation, la qualification ce que vous pensez de la personne. Deux réglages distincts, sur la même carte.",
+    },
     objectif:
       "Distinguer où en est la personne, ce qu'on pense d'elle, et comment l'affaire s'est terminée.",
     paragraphes: [
@@ -113,6 +146,12 @@ export const LECONS: Lecon[] = [
   },
   {
     titre: "Votre journée, en quatre gestes",
+    illustration: {
+      fichier: "pipeline.webp",
+      alt: "Le pipeline des acquéreurs, en colonnes par étape.",
+      legende:
+        "La même liste, vue par étape. On déplace une carte quand la conversation avance.",
+    },
     objectif: "Savoir quoi faire en arrivant le matin, sans se demander où cliquer.",
     paragraphes: [
       "Le même enchaînement, chaque jour. Si vous ne retenez qu'une chose de cette page, retenez ces quatre gestes.",
@@ -126,6 +165,12 @@ export const LECONS: Lecon[] = [
   },
   {
     titre: "Enregistrer un échange",
+    illustration: {
+      fichier: "historique.webp",
+      alt: "L'historique d'un dossier : les échanges passés et le champ pour écrire la note.",
+      legende:
+        "Ce que vous écrivez ici est ce que votre collègue lira dans trois semaines. Écrivez pour lui.",
+    },
     objectif: "Remplir le panneau correctement, en comprenant ce que chaque champ décide.",
     paragraphes: [
       "Un seul bloc à remplir, et il pose deux questions : ce qui vient de se passer, et ce qu'on fait ensuite.",
@@ -136,6 +181,12 @@ export const LECONS: Lecon[] = [
   },
   {
     titre: "Ce que le CRM fait tout seul",
+    illustration: {
+      fichier: "taches.webp",
+      alt: "La liste des tâches, avec les rappels en retard en tête.",
+      legende:
+        "Vous n'avez rien à programmer : poser un rappel suffit, il revient tout seul le jour dit.",
+    },
     objectif: "Reconnaître les changements automatiques, pour ne pas les prendre pour un bug.",
     paragraphes: [
       "Certaines choses bougent sans que vous les demandiez, et le panneau vous l'annonce AVANT d'enregistrer, en petit, sous le bloc.",
