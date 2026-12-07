@@ -117,7 +117,7 @@ export const LECONS: Lecon[] = [
       fichier: "boite-de-reception.webp",
       alt: "La boîte de réception du CRM : la liste des acquéreurs, avec leur budget, leur étape et le bouton d'appel.",
       legende:
-        "Voilà ce que remplace le carnet : tout le monde au même endroit, et qui attend une réponse se voit.",
+        "Voilà ce que remplace le carnet. Tout le monde au même endroit, et qui attend une réponse se voit.",
     },
     objectif: "Comprendre ce que le CRM remplace, avant d'apprendre à s'en servir.",
     paragraphes: [
@@ -127,30 +127,12 @@ export const LECONS: Lecon[] = [
     ],
   },
   {
-    titre: "Les trois mots à ne pas confondre",
-    illustration: {
-      fichier: "fiche-acquereur.webp",
-      alt: "La fiche d'un acquéreur, avec l'étape de traitement et la qualification côte à côte.",
-      legende:
-        "L'étape dit où en est la conversation, la qualification ce que vous pensez de la personne. Deux réglages distincts, sur la même carte.",
-    },
-    objectif:
-      "Distinguer où en est la personne, ce qu'on pense d'elle, et comment l'affaire s'est terminée.",
-    paragraphes: [
-      "C'est la seule vraie difficulté du CRM, et presque toutes les erreurs viennent de là. Trois questions différentes, trois réponses séparées.",
-      "L'ÉTAPE répond à « où en est la conversation ? ». On l'a appelé, il n'a pas répondu, il faut le rappeler. L'étape suit la personne, pas le bien : on appelle quelqu'un une fois, même s'il regarde deux villas.",
-      "La QUALIFICATION répond à « que vaut ce projet ? ». C'est votre jugement, après l'avoir eu au téléphone. Elle ne se déduit pas du budget annoncé dans le formulaire : quelqu'un d'injoignable avec un gros budget reste un gros potentiel, et quelqu'un de charmant sans projet reste non qualifié.",
-      "L'ISSUE répond à « comment ça s'est terminé ? », et elle appartient à l'affaire, donc au bien. La même personne peut acheter un bien et ne jamais donner suite sur un autre.",
-      "Les deux premières sont indépendantes : qualifier quelqu'un ne le déplace pas dans la liste, et le déplacer ne le juge pas. Les mélanger, c'est laisser un dossier écarté dans la file des gens à rappeler.",
-    ],
-  },
-  {
     titre: "Votre journée, en quatre gestes",
     illustration: {
-      fichier: "pipeline.webp",
-      alt: "Le pipeline des acquéreurs, en colonnes par étape.",
+      fichier: "fiche-acquereur.webp",
+      alt: "La fiche d'un acquéreur : identité, coordonnées, suivi commercial et tâches ouvertes.",
       legende:
-        "La même liste, vue par étape. On déplace une carte quand la conversation avance.",
+        "Le dossier qu'on ouvre avant de composer. Les trois boutons — appeler, écrire, WhatsApp — sont en bas à gauche.",
     },
     objectif: "Savoir quoi faire en arrivant le matin, sans se demander où cliquer.",
     paragraphes: [
@@ -167,9 +149,9 @@ export const LECONS: Lecon[] = [
     titre: "Enregistrer un échange",
     illustration: {
       fichier: "historique.webp",
-      alt: "L'historique d'un dossier : les échanges passés et le champ pour écrire la note.",
+      alt: "L'historique d'un dossier : chaque appel, chaque message, avec sa date et son auteur.",
       legende:
-        "Ce que vous écrivez ici est ce que votre collègue lira dans trois semaines. Écrivez pour lui.",
+        "Ce que vous écrivez devient cette liste. C'est elle que votre collègue lira avant de rappeler.",
     },
     objectif: "Remplir le panneau correctement, en comprenant ce que chaque champ décide.",
     paragraphes: [
@@ -180,12 +162,71 @@ export const LECONS: Lecon[] = [
     ],
   },
   {
+    titre: "Dicter la note plutôt que la taper",
+    illustration: {
+      fichier: "dictee.webp",
+      alt: "Les boutons « Dicter » et « Mettre en forme » sous la zone de note, puis le bloc « Prochaine action ».",
+      legende:
+        "Deux gestes indépendants : on peut dicter sans mettre en forme, et mettre en forme un texte collé sans avoir dicté.",
+    },
+    objectif:
+      "Écrire un compte rendu d'appel à la voix, et le faire mettre au propre, sans rien perdre.",
+    paragraphes: [
+      "Taper une note en sortant d'un appel est ce qu'on arrête de faire en premier quand la journée est chargée. Le CRM propose donc de la dire. Sous la zone de texte, deux boutons : « Dicter », puis « Mettre en forme ».",
+      "Ils sont indépendants. On peut dicter et garder ses mots tels quels. On peut aussi coller le transcript d'un appel et demander la mise en forme sans avoir dicté une syllabe.",
+      "La dictée AJOUTE, elle n'écrase jamais. On dicte rarement d'un seul tenant : reprendre la parole complète la note au lieu d'effacer la première moitié.",
+      "La mise en forme est réversible. Le texte d'origine reste disponible tant que le panneau est ouvert : si la version remise au propre vous trahit, un bouton rend votre dictée mot pour mot.",
+      "Et rien ne part sans vous. Le bouton rend un brouillon dans la même zone de texte ; c'est vous qui relisez et qui enregistrez. Une note que vous n'avez pas relue n'est pas la vôtre.",
+    ],
+    gestes: [
+      "Ouvrez le dossier et cliquez dans la zone de note, sous « Enregistrer un échange ».",
+      "Cliquez sur « ● Dicter » et parlez normalement. Le texte s'écrit au fur et à mesure. Rappuyez pour arrêter.",
+      "Cliquez sur « Mettre en forme » si vous voulez la version propre. Relisez-la.",
+      "Corrigez ce qui doit l'être, puis enregistrez. C'est seulement là que la note existe.",
+    ],
+  },
+  {
+    titre: "Les trois mots à ne pas confondre",
+    illustration: {
+      fichier: "etape-qualification.webp",
+      alt: "Le bloc « Suivi commercial » : l'étape de traitement et la qualification, l'une au-dessus de l'autre.",
+      legende:
+        "Deux menus distincts, sur la même carte. Changer l'un ne touche jamais l'autre.",
+    },
+    objectif:
+      "Distinguer où en est la personne, ce qu'on pense d'elle, et comment l'affaire s'est terminée.",
+    paragraphes: [
+      "C'est la seule vraie difficulté du CRM, et presque toutes les erreurs viennent de là. Trois questions différentes, trois réponses séparées.",
+      "L'ÉTAPE répond à « où en est la conversation ? ». On l'a appelé, il n'a pas répondu, il faut le rappeler. L'étape suit la personne, pas le bien : on appelle quelqu'un une fois, même s'il regarde deux villas.",
+      "La QUALIFICATION répond à « que vaut ce projet ? ». C'est votre jugement, après l'avoir eu au téléphone. Elle ne se déduit pas du budget annoncé dans le formulaire : quelqu'un d'injoignable avec un gros budget reste un gros potentiel, et quelqu'un de charmant sans projet reste non qualifié.",
+      "L'ISSUE répond à « comment ça s'est terminé ? », et elle appartient à l'affaire, donc au bien. La même personne peut acheter un bien et ne jamais donner suite sur un autre.",
+      "Les deux premières sont indépendantes : qualifier quelqu'un ne le déplace pas dans la liste, et le déplacer ne le juge pas. Les mélanger, c'est laisser un dossier écarté dans la file des gens à rappeler.",
+    ],
+  },
+  {
+    titre: "Déplacer une carte dans le pipeline",
+    illustration: {
+      fichier: "pipeline.webp",
+      alt: "Le pipeline des acquéreurs, en colonnes, une par étape de traitement.",
+      legende:
+        "La même liste que la boîte de réception, rangée par étape. Une colonne qui gonfle est un signal.",
+    },
+    objectif:
+      "Lire la même liste autrement, et faire avancer un dossier d'un geste.",
+    paragraphes: [
+      "La boîte de réception et le pipeline montrent les mêmes personnes. La liste répond à « qui dois-je rappeler maintenant ? ». Le pipeline répond à « où en est tout le monde ? ». On bascule de l'une à l'autre par les deux onglets en haut, « Liste » et « Pipeline ».",
+      "Chaque colonne est une étape de traitement, et chaque personne occupe une case, une seule. Déplacer sa carte d'une colonne à l'autre change son étape — exactement comme le menu « Étape » de sa fiche. Deux chemins, un seul réglage.",
+      "Le pipeline sert surtout à voir ce qu'une liste cache : une colonne qui gonfle est un signal. Dix dossiers coincés en « À rappeler » veulent dire qu'on appelle moins qu'on ne reçoit.",
+      "Déplacer une carte ne juge personne. La qualification, elle, ne bouge pas d'un glissement : elle a son propre menu, sur la fiche.",
+    ],
+  },
+  {
     titre: "Ce que le CRM fait tout seul",
     illustration: {
       fichier: "taches.webp",
-      alt: "La liste des tâches, avec les rappels en retard en tête.",
+      alt: "La liste des tâches, les rappels en retard en tête.",
       legende:
-        "Vous n'avez rien à programmer : poser un rappel suffit, il revient tout seul le jour dit.",
+        "Vous ne programmez rien : poser une suite suffit, elle revient ici le jour dit.",
     },
     objectif: "Reconnaître les changements automatiques, pour ne pas les prendre pour un bug.",
     paragraphes: [

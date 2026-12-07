@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ACTIVITES_EXPLIQUEES,
@@ -227,5 +229,36 @@ describe("les repères visuels du tutoriel", () => {
     for (const e of PARCOURS_ACTIF) expect(e.active, e.label).toBe(true);
     for (const e of SORTIES_DE_FILE) expect(e.active, e.label).toBe(false);
     expect(SORTIES_DE_FILE.length).toBe(3);
+  });
+});
+
+describe("les illustrations", () => {
+  it("existent réellement dans public/tutoriel", () => {
+    // Un nom de fichier mal orthographié ne casse rien : la page rend une image
+    // vide, et personne ne s'en aperçoit avant qu'un arrivant ne demande ce
+    // qu'il est censé regarder. On le vérifie donc ici.
+    for (const lecon of LECONS) {
+      if (!lecon.illustration) continue;
+      const chemin = join(process.cwd(), "public", "tutoriel", lecon.illustration.fichier);
+      expect(existsSync(chemin), `${lecon.titre} → ${lecon.illustration.fichier}`).toBe(true);
+    }
+  });
+
+  it("accompagnent chaque leçon, et disent quoi regarder", () => {
+    for (const lecon of LECONS) {
+      expect(lecon.illustration, lecon.titre).toBeDefined();
+      expect(lecon.illustration?.alt.length).toBeGreaterThan(20);
+      expect(lecon.illustration?.legende.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("ouvre sur « à quoi sert cet outil »", () => {
+    // L'ordre est pédagogique : le vocabulaire vient APRÈS les gestes, quand
+    // les mots ont enfin quelque chose à quoi s'accrocher.
+    expect(LECONS[0]?.titre).toBe("À quoi sert cet outil");
+    const titres = LECONS.map((l) => l.titre);
+    expect(titres.indexOf("Les trois mots à ne pas confondre")).toBeGreaterThan(
+      titres.indexOf("Votre journée, en quatre gestes"),
+    );
   });
 });
