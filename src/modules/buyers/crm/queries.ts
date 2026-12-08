@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { toutesLesLignes } from "@/lib/supabase/pages";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
 import { activitesFictives, contactsFictifs, contactFictif } from "@/modules/crm/demonstration";
@@ -201,7 +202,7 @@ function propertyLabelOf(p: PropertyRow | undefined): string | null {
  * jusqu'à l'écran. Tronquer une liste de leads sans le dire serait pire que
  * lent — le commercial travaillerait sur un sous-ensemble sans le savoir.
  */
-export const PLAFOND_LISTE = 2000;
+export const PLAFOND_LISTE = 20000;
 
 /**
  * `client` fourni = appel SANS session utilisateur (recapitulatif envoye par
@@ -241,49 +242,81 @@ export async function loadBuyerList(
     members,
     { data: activityByProfile },
   ] = await Promise.all([
-    (unSeulProfil
-      ? supabase.from("buyer_profiles").select("*").eq("id", unSeulProfil)
-      : supabase.from("buyer_profiles").select("*"))
-      /* LES FICHES ARCHIVÉES SORTENT DE TOUTES LES LISTES, ICI ET NULLE PART
-         AILLEURS. Tout ce que renvoie cette fonction — les lignes, le Kanban,
-         les six compteurs, le récapitulatif par e-mail de 8 h 30, 13 h et
-         17 h 30 — dérive de `profiles`. Une seule ligne de filtre, donc, et pas
-         un filtre par écran : c'est ce qui garantit qu'un compteur ne pourra
-         pas annoncer « 4 en retard » devant une liste qui en montre 3.
-         L'administrateur les retrouve par `loadArchivedBuyers`. */
-      .is("archive_le", null)
-      .order("last_interest_at", { ascending: false })
-      .limit(unSeulProfil ? 1 : PLAFOND_LISTE),
-    supabase.from("contacts").select("*").limit(PLAFOND_LISTE),
-    (unSeulProfil
-      ? supabase.from("buyer_interests").select("*").eq("buyer_profile_id", unSeulProfil)
-      : supabase.from("buyer_interests").select("*").not("buyer_profile_id", "is", null))
-      .order("created_at", { ascending: false })
-      .limit(PLAFOND_LISTE),
-    (unSeulProfil
-      ? supabase
-          .from("buyer_assignments")
+    /* PAGE PAR PAGE. L'API plafonne chaque reponse sans le dire : un simple
+       `.limit()` a fait disparaitre en silence les dossiers les plus anciens
+       le 8 decembre 2026. Voir `toutesLesLignes`. Chaque lecture est ordonnee
+       sur une cle unique, sans quoi deux pages pourraient se chevaucher. */
+    toutesLesLignes(
+      (de, a) =>
+        (unSeulProfil
+          ? supabase.from("buyer_profiles").select("*").eq("id", unSeulProfil)
+          : supabase.from("buyer_profiles").select("*"))
+          /* LES FICHES ARCHIVÉES SORTENT DE TOUTES LES LISTES, ICI ET NULLE PART
+             AILLEURS. Tout ce que renvoie cette fonction — les lignes, le Kanban,
+             les six compteurs, le récapitulatif par e-mail de 8 h 30, 13 h et
+             17 h 30 — dérive de `profiles`. Une seule ligne de filtre, donc, et pas
+             un filtre par écran : c'est ce qui garantit qu'un compteur ne pourra
+             pas annoncer « 4 en retard » devant une liste qui en montre 3.
+             L'administrateur les retrouve par `loadArchivedBuyers`. */
+          .is("archive_le", null)
+          .order("last_interest_at", { ascending: false })
+          .order("id")
+          .range(de, a),
+      unSeulProfil ? 1 : PLAFOND_LISTE,
+    ),
+    toutesLesLignes(
+      (de, a) => supabase.from("contacts").select("*").order("id").range(de, a),
+      PLAFOND_LISTE,
+    ),
+    toutesLesLignes(
+      (de, a) =>
+        (unSeulProfil
+          ? supabase.from("buyer_interests").select("*").eq("buyer_profile_id", unSeulProfil)
+          : supabase.from("buyer_interests").select("*").not("buyer_profile_id", "is", null))
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
+    toutesLesLignes(
+      (de, a) =>
+        (unSeulProfil
+          ? supabase
+              .from("buyer_assignments")
+              .select("*")
+              .is("released_at", null)
+              .eq("buyer_profile_id", unSeulProfil)
+          : supabase.from("buyer_assignments").select("*").is("released_at", null))
+          .order("id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
+    toutesLesLignes(
+      (de, a) =>
+        supabase
+          .from("tasks")
           .select("*")
-          .is("released_at", null)
-          .eq("buyer_profile_id", unSeulProfil)
-      : supabase.from("buyer_assignments").select("*").is("released_at", null))
-      .limit(PLAFOND_LISTE),
-    supabase
-      .from("tasks")
-      .select("*")
-      .not("buyer_profile_id", "is", null)
-      .eq("status", "a_faire")
-      .order("due_at", { ascending: true })
-      .limit(PLAFOND_LISTE),
+          .not("buyer_profile_id", "is", null)
+          .eq("status", "a_faire")
+          .order("due_at", { ascending: true })
+          .order("id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
     supabase.from("properties").select("*"),
     /* Le message WhatsApp de chaque bien. Il n'est plus le meme pour tous :
        celui de Cassis parle d'une « maison » et d'« une seconde maison a
        3 min », ce qui est faux pour un appartement des 2 Alpes. */
     supabase.from("property_public_config").select("property_id, whatsapp_message"),
-    supabase
-      .from("buyer_search_criteria")
-      .select("buyer_profile_id, budget_min_cents, budget_max_cents")
-      .limit(PLAFOND_LISTE),
+    toutesLesLignes(
+      (de, a) =>
+        supabase
+          .from("buyer_search_criteria")
+          .select("buyer_profile_id, budget_min_cents, budget_max_cents")
+          .order("buyer_profile_id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
     getMembersMap(),
     /* Tentatives, dernier appel et dernière note : agrégés EN BASE. Rapatrier
        toutes les activités ferait grossir la charge avec le nombre d'appels
@@ -295,7 +328,15 @@ export async function loadBuyerList(
        19 novembre, elle laissait donc passer 11 notes sur 280 et 11 appels sur
        103 : le vivier entier s'affichait muet. Voir la migration
        20261119120000. */
-    supabase.from("crm_buyer_profile_activity").select("*").limit(PLAFOND_LISTE),
+    toutesLesLignes(
+      (de, a) =>
+        supabase
+          .from("crm_buyer_profile_activity")
+          .select("*")
+          .order("buyer_profile_id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
   ]);
 
   const criteriaByProfile = new Map(
@@ -1029,18 +1070,31 @@ export async function loadArchivedBuyers(): Promise<ContactArchive[]> {
   const supabase = await createSupabaseServerClient();
 
   const [{ data: profiles }, { data: contacts }, { data: interests }, members] = await Promise.all([
-    supabase
-      .from("buyer_profiles")
-      .select("*")
-      .not("archive_le", "is", null)
-      .order("archive_le", { ascending: false })
-      .limit(PLAFOND_LISTE),
-    supabase.from("contacts").select("*").limit(PLAFOND_LISTE),
-    supabase
-      .from("buyer_interests")
-      .select("buyer_profile_id")
-      .not("buyer_profile_id", "is", null)
-      .limit(PLAFOND_LISTE),
+    toutesLesLignes(
+      (de, a) =>
+        supabase
+          .from("buyer_profiles")
+          .select("*")
+          .not("archive_le", "is", null)
+          .order("archive_le", { ascending: false })
+          .order("id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
+    toutesLesLignes(
+      (de, a) => supabase.from("contacts").select("*").order("id").range(de, a),
+      PLAFOND_LISTE,
+    ),
+    toutesLesLignes(
+      (de, a) =>
+        supabase
+          .from("buyer_interests")
+          .select("id, buyer_profile_id")
+          .not("buyer_profile_id", "is", null)
+          .order("id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
     getMembersMap(),
   ]);
 
