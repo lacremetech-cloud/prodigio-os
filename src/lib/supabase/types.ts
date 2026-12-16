@@ -788,10 +788,36 @@ export type BuyerInterestRow = {
    */
   budget_choice: string | null;
   /**
-   * Étape commerciale de CETTE manifestation. Elle vivait sur la personne :
-   * caler une visite sur un projet déplaçait aussi ses autres intérêts.
+   * Étape commerciale de CETTE manifestation.
+   *
+   * Elle a vécu sur la personne entre le 14/10/2026 et la reprise par bien :
+   * caler une visite sur un projet déplaçait aussi ses autres intérêts, et
+   * Philippe Richoux apparaissait « visite planifiée » sous Les Airelles alors
+   * qu'il avait visité Verdun. Elle est de nouveau portée par le bien, dans le
+   * MÊME vocabulaire des neuf étapes — il n'y en a qu'un.
+   *
+   * La personne garde la sienne : le résumé du plus avancé de ses biens. Ce
+   * qui lui appartient vraiment — « à rappeler », « mauvais numéro »,
+   * « vivier » — n'en est jamais délogé par un second bien.
    */
   pipeline_stage: BuyerPipelineStage;
+  /**
+   * L'étape que portait cette manifestation AVANT la reprise du 14/10/2026,
+   * dans son vocabulaire d'origine ; `null` pour les dépôts postérieurs, les
+   * seuls où la colonne n'a jamais rien décrit. Archive, en lecture seule :
+   * c'est ce que `reprise.ts` présente comme de l'histoire.
+   */
+  etape_figee_avant_reprise: string | null;
+  /**
+   * Renseigné quand cette ligne redouble une autre manifestation du même
+   * couple (personne, bien) : elle pointe celle qui fait foi.
+   *
+   * On marque, on ne supprime pas : une ligne en trop porte sa clé
+   * d'idempotence, parfois une activité, et le plus souvent une conversion
+   * Meta déjà envoyée. Elle ne compte ni dans les listes, ni dans le résumé
+   * porté par la personne, mais elle reste vérifiable.
+   */
+  doublon_de: string | null;
   /**
    * Jugement commercial sur CETTE manifestation, confirmé par la personne qui
    * appelle. Il ne se déduit ni du budget déclaré, ni d'un appel sans réponse :
