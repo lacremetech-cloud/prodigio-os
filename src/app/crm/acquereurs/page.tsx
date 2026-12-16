@@ -98,6 +98,17 @@ export default async function BuyersInboxPage({
               savoir ce que devient ce qu'il a confié. Ici et non dans le menu
               permanent, pour la même raison que les archives — on le cherche à
               côté de la liste dont les dossiers sont partis. */}
+          {/* À RÉVEILLER, pour tout le monde aussi : c'est l'écran qui fait
+              revenir un acquéreur au bon moment plutôt que quand on y repense.
+              Sans compteur, comme les deux autres — cette porte voisine du
+              chemin chaud du commercial, elle ne mérite pas une requête de plus
+              pour un nombre décoratif. */}
+          <Link prefetch={false}
+            href="/crm/acquereurs/reveil"
+            className="crm-btn crm-btn--sm crm-btn--ghost"
+          >
+            À réveiller
+          </Link>
           <Link prefetch={false}
             href="/crm/acquereurs/partenaires"
             className="crm-btn crm-btn--sm crm-btn--ghost"

@@ -598,3 +598,69 @@ tard, sans préjuger de leur régime juridique.
   `property_public_config.reference_value_cents`, saisie par un opérateur. Sans
   cette valeur, le critère budget est neutre et signalé comme « donnée
   manquante » — jamais deviné.
+
+---
+
+## 13. La fiche de recherche et le réveil du vivier (16/12/2026)
+
+Migrations `20261216193220_fiche_de_recherche_schema`,
+`20261216193747_fiche_de_recherche_fonctions`,
+`20261216193917_fiche_de_recherche_droits`,
+`20261216194033_un_critere_a_une_identite`,
+`20261216194138_fiche_de_recherche_reprise`.
+
+### Le défaut corrigé
+
+`BuyerCriteriaForm` existait depuis la V1, exportée et **montée sur aucun
+écran** : `getBuyerProfileDetail` chargeait bien les critères, la fiche ne les
+affichait nulle part. Personne ne pouvait donc renseigner une recherche. État de
+la base avant cette étape, sur 1 715 fiches : **1 budget chiffré**, 2 horizons,
+2 financements, 0 note, 0 fiche affinée. Et les 1 715 lieux n'étaient pas des
+zones recherchées : c'était le bien cliqué (811 Font-Romeu, 458 Cassis, 378 Les
+Deux Alpes).
+
+### Ce qui a été ajouté
+
+- **`buyer_search_criteria`** gagne 22 colonnes : zones exclues et rayon, neuf ou
+  ancien, source du budget, vente préalable et bien à vendre, tranche d'horizon
+  **et sa date de pose**, date cible, échéance de réveil (et si elle a été posée
+  à la main), critères indispensables et éliminatoires, quatre minimums
+  chiffrés, motivation, décideurs, langue, canal préféré, créneaux.
+- **`search_tags`** : la liste commune des critères (slug, libellé, famille,
+  actif), amorcée de 27 critères, vérifiée par déclencheur. Un critère ne peut
+  pas être à la fois indispensable et éliminatoire.
+- **`buyer_criteria_sources`** : une ligne par **groupe de champs** et par
+  dossier (onze groupes), avec origine, aperçu, date, auteur, et validation.
+
+### Fonctions
+
+| Fonction | Rôle | Porte |
+|---|---|---|
+| `crm_horizon_tranches()`, `crm_criteres_champs()` | vocabulaires constants | aucune (comme `crm_etapes_acquereur`) |
+| `crm_reveil_echeance(text, date, date)` | l'unique règle de calcul de l'échéance | aucune (fonction pure) |
+| `crm_buyer_criteres_enregistrer(uuid, jsonb, text)` | écrire la fiche **par patch** | `crm_buyer_can_operate()` |
+| `crm_tag_recherche_ajouter(text, text)` | enrichir la liste commune | tous sauf `partenaire_lecture` |
+| `crm_buyer_reveil_tache(uuid, uuid)` | poser la relance, idempotente | `crm_buyer_can_operate()` |
+| `crm_reprise_fiche_de_recherche(boolean)` | tracer l'existant, dater les horizons | `service_role` seul |
+
+Les trois fonctions d'écriture sont inscrites à l'inventaire EXECUTE (§ 9,
+surface portée de 26 à 29 entrées, compte vérifié par test).
+
+### Le défaut trouvé avant livraison
+
+`crm_tag_recherche_ajouter` écrivait `null` dans `audit_events.entity_id`, qui
+est `uuid NOT NULL` : **le premier critère ajouté depuis un appel aurait
+échoué**. Trouvé en relisant `information_schema.columns` avant de livrer,
+corrigé par `20261216194033` (colonne `search_tags.id`, journalisée). Les
+fonctions écrites en une fois ne sont pas relues par les tests : la base l'était.
+
+### Vérifications
+
+- Échéances mesurées en base : `6_12_mois` posé le 16/12/2026 → 2027-06-16 ;
+  date cible 2027-07-01 → 2027-04-01 ; cible proche → jamais dans le passé.
+- Droits relus après application : les trois fonctions d'écriture ont
+  `authenticated` et `service_role`, **pas `anon`** ; le déclencheur n'a plus
+  rien.
+- Reprise : essai à blanc (1 715 / 1 296 / 2), application, **second essai à
+  blanc à 0** — rejouable. 3 011 provenances écrites, **toutes non validées**,
+  1 715 fiches intactes.

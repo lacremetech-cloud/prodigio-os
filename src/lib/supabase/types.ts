@@ -1026,6 +1026,74 @@ export type BuyerSearchCriteriaRow = {
   /** `funnel` = amorcé automatiquement ; `humain` = affiné par l'équipe (verrou). */
   source: "funnel" | "humain";
   updated_by: string | null;
+  /* --- La fiche de recherche enrichie (migration `fiche_de_recherche_schema`).
+     Toutes ces colonnes sont facultatives : une fiche vide reste valide, et
+     c'est volontaire — on remplit ce qu'on apprend, au fil des appels. */
+  /** Zones à EXCLURE, en minuscules comme `locations`. */
+  zones_exclues: string[];
+  /** « Autour de » : rayon accepté autour des zones citées. */
+  rayon_km: number | null;
+  neuf_ou_ancien: string | null;
+  /** D'où vient le chiffre : `formulaire`, `declare`, `estime_commercial`. */
+  budget_source: string | null;
+  /** Doit vendre un bien avant d'acheter (orthogonal au mode de financement). */
+  vente_prealable: boolean;
+  bien_a_vendre: string | null;
+  /** Tranche retenue par l'équipe, datée par `horizon_pose_le`. */
+  horizon_tranche: string | null;
+  /** Le jour où la tranche a été dite : sans lui, une tranche ne vaut rien. */
+  horizon_pose_le: string | null;
+  /** Date cible annoncée par la personne (« installés pour l'été »). */
+  horizon_date: string | null;
+  /** Échéance de rappel, calculée par `crm_reveil_echeance` ou posée à la main. */
+  reveil_le: string | null;
+  reveil_a_la_main: boolean;
+  /** Slugs de `search_tags`, vérifiés par déclencheur. */
+  tags_indispensables: string[];
+  tags_eliminatoires: string[];
+  surface_min_m2: number | null;
+  terrain_min_m2: number | null;
+  chambres_min: number | null;
+  stationnements_min: number | null;
+  motivation: string | null;
+  decideurs: string | null;
+  langue: string | null;
+  canal_prefere: string | null;
+  creneaux: string | null;
+};
+
+/**
+ * Un critère normalisé, partagé entre la fiche de recherche et les biens.
+ * Le `slug` est la clé métier ; `id` n'existe que parce que le journal d'audit
+ * ne sait désigner une entité que par un `uuid`.
+ */
+export type SearchTagRow = {
+  id: string;
+  slug: string;
+  label: string;
+  famille: string;
+  actif: boolean;
+  created_at: string;
+  created_by: string | null;
+};
+
+/**
+ * La provenance d'un GROUPE de champs de la fiche de recherche.
+ *
+ * `valide_le` nul sur une origine `bien_clique` ou `ia` n'est pas un oubli :
+ * la base l'interdit autrement. Une valeur déduite d'un clic publicitaire ou
+ * proposée par un modèle n'est pas une vérité tant qu'un humain ne l'a pas
+ * reprise.
+ */
+export type BuyerCriteriaSourceRow = {
+  buyer_profile_id: string;
+  champ: string;
+  origine: string;
+  apercu: string | null;
+  renseigne_le: string;
+  renseigne_par: string | null;
+  valide_le: string | null;
+  valide_par: string | null;
 };
 
 export type BuyerAssignmentRow = {
@@ -1712,6 +1780,8 @@ export interface Database {
       buyer_search_criteria: WithMutations<BuyerSearchCriteriaRow>;
       buyer_assignments: WithMutations<BuyerAssignmentRow>;
       buyer_transmissions: WithMutations<BuyerTransmissionRow>;
+      search_tags: WithMutations<SearchTagRow>;
+      buyer_criteria_sources: WithMutations<BuyerCriteriaSourceRow>;
       communication_templates: WithMutations<CommunicationTemplateRow>;
       communication_messages: WithMutations<CommunicationMessageRow>;
       communication_outbox: WithMutations<CommunicationOutboxRow>;
@@ -1803,6 +1873,45 @@ export interface Database {
        * avant le verrou de consentement, qui viendra à l'étape 4.
        * Retourne `{ ok, id, consentement }`.
        */
+      /**
+       * Écrire la fiche de recherche par PETITES TOUCHES.
+       *
+       * `p_patch` est un objet dont les clés sont des noms de colonnes de
+       * `buyer_search_criteria` (liste blanche côté base : une clé inconnue
+       * fait échouer l'appel). Seules les clés présentes sont écrites — c'est
+       * ce qui permet au panneau d'appel de corriger le seul budget sans
+       * effacer ce qu'un collègue vient d'ajouter.
+       *
+       * `p_origine` dit d'où vient l'information : `appel`, `formulaire`, ou
+       * `ia` pour une proposition non validée. Retourne
+       * `{ ok, champs, reveil_le, horizon_pose_le }`.
+       */
+      crm_buyer_criteres_enregistrer: {
+        Args: {
+          p_buyer_profile_id: string;
+          p_patch: Json;
+          p_origine?: string;
+        };
+        Returns: Json;
+      };
+      /**
+       * Ajouter un critère à la liste commune, pendant l'appel. Le slug est
+       * dérivé du libellé ; si le critère existe déjà, il est rendu tel quel
+       * sans rien réécrire. Retourne `{ ok, slug, label, existait }`.
+       */
+      crm_tag_recherche_ajouter: {
+        Args: { p_label: string; p_famille?: string };
+        Returns: Json;
+      };
+      /**
+       * Poser la tâche de relance à l'échéance de réveil du dossier.
+       * Idempotente : deux clics ne font qu'un rappel. Retourne
+       * `{ ok, inchange, tache_id, reveil_le }`.
+       */
+      crm_buyer_reveil_tache: {
+        Args: { p_buyer_profile_id: string; p_assignee?: string | null };
+        Returns: Json;
+      };
       crm_buyer_transmettre: {
         Args: {
           p_buyer_profile_id: string;

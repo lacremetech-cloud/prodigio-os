@@ -9,6 +9,7 @@ import {
   etape as definitionEtape,
 } from "./vocabulaire";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/types";
 import { requireCrmSession } from "@/modules/crm/auth/session";
 import {
   canArchiveBuyer,
@@ -25,6 +26,18 @@ import {
   manifestationLaPlusRecente,
 } from "@/modules/analytics/meta/conversions";
 import { conversionsDuTraitement } from "./conversions-du-traitement";
+import {
+  BUDGET_SOURCES,
+  CANAUX,
+  CHAMPS_PATCH,
+  DECISION_MODES,
+  FAMILLES_TAG,
+  FINANCEMENTS,
+  HORIZON_TRANCHES,
+  LONGUEURS_MAX,
+  NEUF_OU_ANCIEN,
+  USAGES,
+} from "./fiche-recherche";
 import { signalContact, signalLeadQualifie, signalOffre } from "@/modules/analytics/meta/signaux";
 
 /**
@@ -1296,4 +1309,181 @@ export async function chargerDossierAction(
   if (!item) return { ok: false, error: "Dossier introuvable." };
 
   return { ok: true, dossier: toInboxRow(item) };
+}
+
+/* ---------------------------------------------------------------------------
+   LA FICHE DE RECHERCHE
+
+   Jusqu'ici, personne ne pouvait remplir la fiche de recherche d'un acquéreur :
+   le formulaire existait dans le code mais n'était monté sur aucun écran. D'où
+   l'état de la base avant cette étape — 1 budget chiffré pour 1 715 fiches, et
+   des « zones recherchées » qui n'étaient que la trace du bien cliqué.
+
+   Trois actions, et rien de plus : enregistrer ce qu'on vient d'apprendre,
+   enrichir la liste commune des critères, poser la relance à l'échéance.
+   --------------------------------------------------------------------------- */
+
+const texte = (max: number) => z.string().trim().max(max).nullable();
+const jour = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ.")
+  .nullable();
+const mesure = (max: number) => z.number().int().min(0).max(max).nullable();
+/** Un critère est un slug de la liste commune, jamais du texte libre. */
+const slug = z.string().regex(/^[a-z0-9]+(_[a-z0-9]+)*$/, "Critère inconnu.").max(60);
+
+/**
+ * Le patch : UNIQUEMENT les champs transmis. Une clé absente n'est pas touchée,
+ * une clé à `null` est effacée.
+ *
+ * Deux commerciaux travaillent le même vivier : celui qui note le budget ne
+ * doit pas effacer la zone que l'autre vient d'ajouter. C'est pourquoi on
+ * n'envoie pas la fiche entière (ce que fait l'ancienne
+ * `crm_buyer_upsert_criteria`, laissée en place).
+ */
+const patchSchema = z
+  .object({
+    locations: z.array(z.string().trim().min(1).max(120)).max(40),
+    zonesExclues: z.array(z.string().trim().min(1).max(120)).max(40),
+    rayonKm: mesure(500),
+    propertyTypes: z.array(z.string().trim().min(1).max(60)).max(20),
+    projectNature: z.enum(USAGES).nullable(),
+    neufOuAncien: z.enum(NEUF_OU_ANCIEN).nullable(),
+    /* En centimes, comme toute la base. Le plafond vaut 100 millions d'euros :
+       il n'est pas là pour juger d'un prix, mais pour qu'une faute de frappe
+       ne parte pas en base. */
+    budgetMinCents: mesure(10_000_000_000),
+    budgetMaxCents: mesure(10_000_000_000),
+    budgetSource: z.enum(BUDGET_SOURCES).nullable(),
+    financing: z.enum(FINANCEMENTS).nullable(),
+    ventePrealable: z.boolean(),
+    bienAVendre: texte(LONGUEURS_MAX.bienAVendre),
+    horizonTranche: z.enum(HORIZON_TRANCHES).nullable(),
+    horizonDate: jour,
+    reveilLe: jour,
+    tagsIndispensables: z.array(slug).max(40),
+    tagsEliminatoires: z.array(slug).max(40),
+    surfaceMinM2: mesure(100_000),
+    terrainMinM2: mesure(10_000_000),
+    chambresMin: mesure(50),
+    stationnementsMin: mesure(50),
+    motivation: texte(LONGUEURS_MAX.motivation),
+    decideurs: texte(LONGUEURS_MAX.decideurs),
+    langue: texte(LONGUEURS_MAX.langue),
+    canalPrefere: z.enum(CANAUX).nullable(),
+    creneaux: texte(LONGUEURS_MAX.creneaux),
+    decisionMode: z.enum(DECISION_MODES).nullable(),
+    notes: texte(LONGUEURS_MAX.notes),
+  })
+  .partial();
+
+const ficheSchema = z.object({
+  buyerProfileId: uuid,
+  patch: patchSchema,
+  /**
+   * D'où vient ce qu'on enregistre. Le navigateur ne peut déclarer QUE ce
+   * qu'un humain vient de dire : ni « déduit du bien cliqué », ni « proposé
+   * par l'IA ». Ces deux provenances-là s'écrivent en base (reprise,
+   * extraction), et la contrainte `buyer_criteria_sources_deduit_non_valide`
+   * leur interdit de se dire validées.
+   */
+  origine: z.enum(["appel", "formulaire"]).default("appel"),
+});
+
+export async function enregistrerFicheRechercheAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = ficheSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const { buyerProfileId, patch, origine } = parsed.data;
+
+  /* Traduction vers les noms de colonnes, une clé à la fois. La base refuse
+     toute clé qu'elle ne connaît pas : ce tri n'est pas la garde, c'en est le
+     premier étage. */
+  const patchSql: Record<string, Json> = {};
+  for (const [champ, colonne] of Object.entries(CHAMPS_PATCH)) {
+    const valeur = patch[champ as keyof typeof patch];
+    /* `undefined` vaut « non transmis », comme une clé absente : seul un
+       `null` explicite efface un champ. */
+    if (valeur !== undefined) patchSql[colonne] = valeur;
+  }
+  if (Object.keys(patchSql).length === 0) {
+    return { ok: false, error: "Rien à enregistrer." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_buyer_criteres_enregistrer", {
+    p_buyer_profile_id: buyerProfileId,
+    p_patch: patchSql,
+    p_origine: origine,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidateBuyer(buyerProfileId);
+  revalidatePath("/crm/acquereurs/reveil");
+  return { ok: true };
+}
+
+// --- Enrichir la liste commune des critères -----------------------------------
+const tagSchema = z.object({
+  label: z.string().trim().min(2, "Libellé trop court.").max(60),
+  famille: z.enum(FAMILLES_TAG).default("autre"),
+});
+
+/**
+ * Ajoute un critère à la liste commune aux acquéreurs et aux biens.
+ *
+ * Sans cela, chacun écrirait « vue mer », « vue-mer », « Vue Mer » : trois
+ * critères qui ne se croiseront jamais avec un bien. La liste s'enrichit donc
+ * depuis l'interface, mais elle reste UNE liste — c'est la base qui dérive le
+ * slug, et qui rend le critère existant plutôt que d'en créer un jumeau.
+ */
+export async function ajouterTagRechercheAction(
+  input: unknown,
+): Promise<ActionResult & { slug?: string }> {
+  await requireCrmSession();
+  const parsed = tagSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("crm_tag_recherche_ajouter", {
+    p_label: parsed.data.label,
+    p_famille: parsed.data.famille,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidatePath("/crm/acquereurs");
+  return { ok: true, slug: typeof data === "string" ? data : undefined };
+}
+
+// --- Poser la relance à l'échéance de l'horizon --------------------------------
+const reveilSchema = z.object({
+  buyerProfileId: uuid,
+  /** À qui confier la relance. Absent : le responsable du dossier. */
+  assignee: uuid.nullable().optional(),
+});
+
+/**
+ * Crée la tâche de relance d'un acquéreur dont l'horizon arrive.
+ *
+ * Idempotente côté base : deux clics, ou un clic depuis la liste et un depuis
+ * la fiche, ne font pas deux tâches. On ne remet donc pas de garde ici — la
+ * seule qui tienne est celle qui est dans la fonction.
+ */
+export async function creerTacheReveilAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = reveilSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_buyer_reveil_tache", {
+    p_buyer_profile_id: parsed.data.buyerProfileId,
+    p_assignee: parsed.data.assignee ?? null,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidateBuyer(parsed.data.buyerProfileId);
+  revalidatePath("/crm/acquereurs/reveil");
+  revalidatePath("/crm/taches");
+  return { ok: true };
 }

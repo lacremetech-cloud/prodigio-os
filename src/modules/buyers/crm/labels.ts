@@ -140,4 +140,10 @@ export const buyerAuditEventLabels: Record<string, string> = {
   acquereur_archive: "Contact archivé",
   acquereur_desarchive: "Contact rétabli",
   acquereur_budget: "Budget corrigé",
+  /* L'HORIZON ET SON ÉCHÉANCE. Deux événements distincts et non un seul :
+     « elle a dit 6 à 12 mois » et « une relance a été posée pour juin » ne se
+     relisent pas de la même façon six mois plus tard, quand il faut savoir
+     pourquoi ce nom est remonté. */
+  acquereur_horizon: "Horizon d’achat",
+  acquereur_reveil: "Relance d’horizon posée",
 };

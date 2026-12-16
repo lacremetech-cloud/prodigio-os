@@ -35,6 +35,7 @@ import { activityOutcomeLabels, activityTypeLabels } from "@/modules/crm/labels"
 import { formatDateTime, timeSince } from "@/modules/crm/format";
 import { cssVarRef } from "@/modules/crm/status-visuals";
 import { SectionTitle } from "@/components/crm/ui";
+import { FicheDeRecherche } from "@/components/crm/buyers/fiche-recherche";
 import {
 } from "@/modules/buyers/crm/qualification";
 import { getMessagesForEntity } from "@/modules/communications/queries";
@@ -389,6 +390,30 @@ export default async function BuyerProfilePage({
           />
         </section>
       ) : null}
+
+      {/* LA FICHE DE RECHERCHE. Le formulaire de critères existait dans le code
+          depuis le début, monté sur AUCUN écran : personne ne pouvait
+          renseigner une zone, un budget ou une échéance. La base en portait la
+          trace — 1 budget chiffré pour 1 715 fiches, et des « zones
+          recherchées » qui n'étaient que le bien cliqué.
+
+          Elle est placée ici, juste après le budget et avant tout le reste :
+          c'est elle qui permet de mettre un bien en face de quelqu'un, et un
+          bloc qu'il faut aller chercher en bas d'écran n'est pas rempli. */}
+      <section className="crm-panel p-4">
+        <SectionTitle eyebrow="Ce qu’elle cherche" title="Fiche de recherche" />
+        <FicheDeRecherche
+          buyerProfileId={profile.id}
+          ligne={detail.criteria}
+          provenances={detail.provenances}
+          criteresDisponibles={detail.criteresDisponibles.map((t) => ({
+            slug: t.slug,
+            label: t.label,
+            famille: t.famille,
+          }))}
+          modifiable={canOperateBuyers && !isClosed}
+        />
+      </section>
 
       {profile.outcome ? (
         <div className="rounded-[12px] border border-[var(--crm-line)] bg-[var(--crm-panel-2)] p-3">

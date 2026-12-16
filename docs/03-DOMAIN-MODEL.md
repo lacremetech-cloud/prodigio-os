@@ -570,6 +570,62 @@ dossier en « Offre en cours » ; **perdu** le range dans « Pas intéressé » 
 **gagné** laisse l'étape inchangée (le résultat est noté sur la fiche) ; la
 **réouverture** efface le résultat et le ramène dans « À rappeler ».
 
+### La fiche de recherche, et l'horizon qui réveille le vivier
+
+Migrations `20261216193220` à `20261216194138`.
+
+Un formulaire de critères existait depuis le début **monté sur aucun écran** :
+personne ne pouvait renseigner une zone, un budget ou une échéance. La base en
+portait la trace le 16/12/2026 — **1 budget chiffré sur 1 715 fiches**, 2
+horizons, 0 note. Et les 1 715 « zones recherchées » n'étaient pas des zones :
+c'était le bien cliqué (811 fois Font-Romeu, 458 fois Cassis).
+
+- **Une valeur sans provenance n'est pas une information.** Chaque groupe de
+  champs (`buyer_criteria_sources`, onze groupes) porte d'où il vient —
+  `bien_clique`, `formulaire`, `appel`, `ia` — avec sa date et son auteur.
+  « Déduit du bien cliqué » n'est pas « dit au téléphone » : l'écran le dit à
+  l'endroit où la valeur est lue, et la liste « À réveiller » n'affiche une
+  zone que si quelqu'un l'a dite.
+- **Une valeur proposée par l'IA n'est vraie qu'une fois validée.** Ce n'est pas
+  une règle de fonction mais une **contrainte** :
+  `buyer_criteria_sources_deduit_non_valide` interdit à une origine `ia` ou
+  `bien_clique` de porter une validation.
+- **L'horizon se date** (`horizon_pose_le`). Sans la date de pose, « 6 à 12
+  mois » dit il y a un an se relit comme dit aujourd'hui, et le vivier ne
+  remonte jamais.
+- **On rappelle à l'OUVERTURE de la fenêtre, pas à sa fermeture.** « 6 à 12
+  mois » noté en décembre remonte en juin (`crm_reveil_echeance`). Avec une date
+  cible, on remonte trois mois avant, jamais dans le passé. Les trois mois sont
+  le seul nombre arbitraire : il est nommé des deux côtés
+  (`ANTICIPATION_DATE_CIBLE_MOIS`, `interval '3 months'`) et un test vérifie que
+  les deux disent la même chose.
+- **Les critères sont une liste commune aux acquéreurs et aux biens**
+  (`search_tags`, 27 critères à l'amorce), vérifiée par déclencheur : sans elle,
+  « vue mer », « vue-mer » et « Vue Mer » ne croiseraient jamais un bien. Elle
+  s'enrichit depuis l'interface (`crm_tag_recherche_ajouter`), qui dérive le
+  slug et rend le critère existant plutôt que d'en créer un jumeau. Un critère
+  ne peut pas être à la fois indispensable et éliminatoire.
+- **Les minimums sont des nombres, pas des étiquettes** : surface, terrain,
+  chambres, stationnements. « 200 m² minimum » ne se compare pas avec un tag.
+- **L'écriture se fait par patch** (`crm_buyer_criteres_enregistrer`) : une clé
+  absente n'est pas touchée, un `null` explicite efface. Deux commerciaux
+  travaillent le même vivier — celui qui note le budget ne doit pas effacer la
+  zone que l'autre vient d'ajouter. L'ancienne `crm_buyer_upsert_criteria`, qui
+  réécrit la fiche entière, reste en place : on ne supprime rien.
+- **La relance est une tâche ordinaire** (`kind = 'rappel'`), reconnue à son
+  titre figé, donc idempotente : deux clics ne font pas deux tâches. Aucun
+  ordonnanceur n'a été ajouté — la mécanique de retard des tâches existe déjà.
+
+**Usage ≠ colonne de plus** : « résidence principale, secondaire,
+investissement, location saisonnière » étend le vocabulaire de
+`project_nature` au lieu d'ouvrir un champ parallèle qui aurait divergé au
+premier appel.
+
+**Reprise du 16/12/2026** (`crm_reprise_fiche_de_recherche`, essai à blanc par
+défaut, rejouable) : 3 011 provenances `bien_clique` **non validées** écrites
+sur les zones et les types venus du funnel, et 2 horizons déclarés datés depuis
+leur date de création. Aucune valeur existante n'a été modifiée.
+
 ---
 
 ## Extension — Communications V1 (objets du domaine communication)

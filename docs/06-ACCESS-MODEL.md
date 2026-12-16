@@ -156,6 +156,9 @@ dossier acquéreur.
 | Noter le **retour** du partenaire, annuler une transmission | ✔ | ✔ | ✔ | ∂ | — |
 | **Lire** le tableau des partenaires (transmis, visites, ventes) | ✔ | ✔ | ✔ | ✔ | — |
 | **Nommer, activer ou suspendre** une agence partenaire | ✔ | — | — | — | — |
+| Remplir la **fiche de recherche** (zones, budget, horizon, critères) | ✔ | ✔ | ✔ | ∂ | — |
+| **Ajouter un critère** à la liste commune | ✔ | ✔ | ✔ | ✔ | — |
+| Poser la **relance d'horizon**, lire « À réveiller » | ✔ | ✔ | ✔ | ∂ | — |
 
 `∂` (agent immobilier) = **uniquement** les dossiers qui lui sont **affectés**
 (`buyer_assignments`) **ou** liés à un bien auquel il a accès via ses
@@ -188,6 +191,40 @@ La ligne `buyer_transmissions` ne change donc **aucune** frontière d'accès.
   interdirait toute transmission. Le choix vaut alors `non_demande`, l'écran
   l'annonce, et le verrou arrivera avec la question (n° 53 des questions
   ouvertes).
+
+### Fiche de recherche et réveil du vivier — qui écrit quoi
+
+- **Écriture de la fiche** : `crm_buyer_criteres_enregistrer` passe par
+  `crm_buyer_can_operate()`, la porte ordinaire du traitement, commerciaux
+  compris : c'est pendant l'appel qu'on apprend la zone, le budget et
+  l'échéance, et c'est l'appelant qui les note. L'écriture est un **patch** :
+  seuls les champs transmis sont touchés.
+- **Ce que le navigateur ne peut pas déclarer** : la provenance `bien_clique` et
+  la provenance `ia`. L'action serveur n'accepte que `appel` et `formulaire` —
+  un écran ne peut donc pas faire passer une déduction pour une parole, ni
+  présenter une proposition de l'IA comme validée. La contrainte
+  `buyer_criteria_sources_deduit_non_valide` le refuse de toute façon en base.
+- **Ce que la base calcule seule**, jamais dicté par le formulaire :
+  `horizon_pose_le`, `reveil_a_la_main`, `source`, `updated_by`. Un test
+  (`fiche-recherche.test.ts`) vérifie que la liste blanche de l'écran et celle
+  de la fonction SQL sont exactement la même.
+- **Ajouter un critère** à la liste commune (`crm_tag_recherche_ajouter`) est
+  ouvert à tous les rôles **sauf** `partenaire_lecture` : la liste n'a de valeur
+  que si celui qui entend « il lui faut un ponton » peut l'ajouter sur-le-champ.
+  Un critère existant n'est jamais renommé ni dupliqué.
+- **Lecture** : `search_tags` est lisible par toute adhésion active
+  (`crm_has_access()`) — c'est un vocabulaire, pas une donnée personnelle ;
+  `buyer_criteria_sources` reprend exactement la frontière des dossiers
+  (`crm_visible_buyer_profile_ids()`).
+- **Poser la relance** (`crm_buyer_reveil_tache`) crée une tâche ordinaire,
+  affectée au responsable du dossier à défaut à celui qui clique. Idempotente :
+  la tâche est reconnue à son titre figé.
+- **La reprise** (`crm_reprise_fiche_de_recherche`) est réservée à
+  `service_role` : `public`, `anon` et `authenticated` en sont révoqués. Elle
+  commence par un essai à blanc et ne modifie aucune valeur existante.
+- **`anon`** : aucune de ces fonctions ne lui est exécutable. Le déclencheur
+  `buyer_search_criteria_tags_valides` est révoqué pour `public`, `anon` et
+  `authenticated` — un déclencheur n'a pas à être appelable.
 
 ### Pourquoi `partenaire_lecture` est exclu en V1
 

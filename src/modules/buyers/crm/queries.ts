@@ -19,6 +19,8 @@ import type {
   BuyerQualification,
   BuyerSearchCriteriaRow,
   BuyerTransmissionRow,
+  BuyerCriteriaSourceRow,
+  SearchTagRow,
   ContactRow,
   PropertyRow,
   TaskRow,
@@ -880,6 +882,23 @@ export interface BuyerProfileDetail {
    * `non_demande`).
    */
   consentementTransmission: boolean;
+  /**
+   * D'OÙ VIENT CHAQUE GROUPE DE CHAMPS de la fiche de recherche.
+   *
+   * Sans cette lecture, l'écran afficherait « Font-Romeu » comme zone
+   * recherchée sur 811 fiches où personne n'a jamais dit chercher à
+   * Font-Romeu : c'est la commune du bien cliqué. La provenance est donc
+   * affichée À CÔTÉ de la valeur, et non reléguée dans un historique.
+   */
+  provenances: BuyerCriteriaSourceRow[];
+  /**
+   * La liste des critères normalisés, partagée avec les biens.
+   *
+   * Chargée avec la fiche plutôt qu'à l'ouverture d'un menu : on la consulte
+   * au téléphone, et un sélecteur qui attend un aller-retour réseau pendant
+   * qu'on parle ne sert à personne.
+   */
+  criteresDisponibles: SearchTagRow[];
 }
 
 export async function getBuyerProfileDetail(
@@ -905,6 +924,8 @@ export async function getBuyerProfileDetail(
     { data: transmissionRows },
     { data: partenaireRows },
     { data: consentementRows },
+    { data: provenanceRows },
+    { data: tagRows },
     { data: taskRows },
     { data: activityRows },
     { data: auditRows, error: auditError },
@@ -946,6 +967,21 @@ export async function getBuyerProfileDetail(
       .eq("purpose", "transmission_partenaire")
       .eq("choice", "accorde")
       .limit(1),
+    /* La provenance de chaque groupe de champs : lue avec la fiche, affichée
+       avec elle. */
+    supabase
+      .from("buyer_criteria_sources")
+      .select("*")
+      .eq("buyer_profile_id", buyerProfileId),
+    /* Les critères normalisés ACTIFS. Un critère retiré de la liste reste
+       lisible sur les fiches qui le portent (la valeur est un slug, pas une
+       jointure) ; il n'est simplement plus proposable. */
+    supabase
+      .from("search_tags")
+      .select("*")
+      .eq("actif", true)
+      .order("famille", { ascending: true })
+      .order("label", { ascending: true }),
     supabase
       .from("tasks")
       .select("*")
@@ -1066,6 +1102,8 @@ export async function getBuyerProfileDetail(
       (partenaireRows ?? []) as { id: string; name: string; status: string }[]
     ).map((o) => ({ id: o.id, name: o.name, actif: o.status === "actif" })),
     consentementTransmission: (consentementRows ?? []).length > 0,
+    provenances: (provenanceRows ?? []) as BuyerCriteriaSourceRow[],
+    criteresDisponibles: (tagRows ?? []) as SearchTagRow[],
   };
 }
 

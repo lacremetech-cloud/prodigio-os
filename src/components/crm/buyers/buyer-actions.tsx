@@ -302,7 +302,22 @@ export function BuyerAssignmentForm({
   );
 }
 
-// ----------------------------------------------------------------- Critères
+/* ----------------------------------------------------------------- Critères
+
+   REMPLACÉE PAR `buyers/fiche-recherche.tsx` — conservée, pas supprimée.
+
+   Ce formulaire est resté **monté sur aucun écran** depuis la V1 : exporté,
+   jamais rendu. C'est la raison de l'état de la base au 16/12/2026 — 1 budget
+   chiffré sur 1 715 fiches. Il ne proposait d'ailleurs que quatre champs, et
+   renvoyait la fiche ENTIÈRE à chaque enregistrement : deux commerciaux qui
+   travaillent le même vivier s'écrasaient l'un l'autre.
+
+   La fiche de recherche prend sa place sur la fiche acquéreur, avec une
+   écriture par patch. On ne supprime pas celui-ci pour autant :
+   `crm_buyer_upsert_criteria` reste en place, et retirer du code encore
+   appelable depuis une branche en cours n'apporte rien ici. À retirer quand
+   plus rien ne la référence.
+   -------------------------------------------------------------------------- */
 export function BuyerCriteriaForm({
   buyerProfileId,
   criteria,

@@ -108,9 +108,14 @@ describe("surface EXECUTE — classification", () => {
     //      activer ou suspendre une agence partenaire. On suspend, on ne
     //      supprime pas — les transmissions posées pointent sur
     //      l'organisation.
-    expect(BUYER_EXECUTE_SURFACE).toHaveLength(26);
+    //    + les trois fonctions de la FICHE DE RECHERCHE (`20261216193747`) :
+    //      enregistrer la fiche par patch, ajouter un critère à la liste
+    //      commune, poser la relance à l'échéance de l'horizon. Avant elles,
+    //      aucun écran ne permettait de remplir une fiche de recherche : la
+    //      base comptait 1 budget chiffré pour 1 715 fiches.
+    expect(BUYER_EXECUTE_SURFACE).toHaveLength(29);
     const names = BUYER_EXECUTE_SURFACE.map((e) => functionName(e.signature));
-    expect(new Set(names).size).toBe(26);
+    expect(new Set(names).size).toBe(29);
   });
 
   it("ne déclare aucun helper interne avec un droit anon ou authenticated", () => {

@@ -112,6 +112,34 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
       "crm_partenaire_statut(uuid, text)",
       "Écran Partenaires — activer ou suspendre (administrateur)",
     ],
+    /* LA FICHE DE RECHERCHE, et ce qui la fait remonter au bon moment.
+       Porte ordinaire du traitement, commerciaux compris : c'est pendant
+       l'appel qu'on apprend la zone, le budget et l'échéance, et c'est
+       l'appelant qui les note.
+
+       `crm_buyer_criteres_enregistrer` écrit PAR PATCH : elle ne touche que
+       les champs transmis, pour qu'un commercial qui note le budget
+       n'efface pas la zone qu'un autre venait d'ajouter.
+
+       `crm_tag_recherche_ajouter` enrichit la liste commune des critères
+       depuis l'interface — sans elle, « vue mer » et « vue-mer » ne se
+       croiseraient jamais avec un bien. Interdite au seul
+       `partenaire_lecture`.
+
+       `crm_buyer_reveil_tache` pose la relance à l'échéance de l'horizon.
+       Idempotente : deux clics ne font pas deux tâches. */
+    [
+      "crm_buyer_criteres_enregistrer(uuid, jsonb, text)",
+      "Fiche acquéreur — fiche de recherche (écriture par patch)",
+    ],
+    [
+      "crm_tag_recherche_ajouter(text, text)",
+      "Fiche de recherche — ajouter un critère à la liste commune",
+    ],
+    [
+      "crm_buyer_reveil_tache(uuid, uuid)",
+      "Écran À réveiller et fiche acquéreur — poser la relance d'horizon",
+    ],
   ] as const).map(
     ([signature, callers]): ExecuteSurfaceEntry => ({
       signature,
