@@ -32,7 +32,13 @@ export function PropertyBuyersPanel({ rows }: { rows: PropertyBuyerRow[] }) {
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-2">
         {rows.map(({ profile, name, phoneMasked, emailMasked, interest, assigneeNames }) => {
-          const stageV = buyerStageVisual(profile.pipeline_stage);
+          /* L'ETAPE DE CE BIEN, et non celle de la personne.
+             C'est ici que le defaut se voyait : sur la page des Airelles,
+             Philippe Richoux s'affichait « visite planifiee » parce que la
+             pastille lisait la personne, alors que la visite du 30/11 portait
+             sur Villa Verdun — sa demande sur Les Airelles est du 12/12, douze
+             jours plus tard, et n'avait jamais ete travaillee. */
+          const stageV = buyerStageVisual(interest.pipeline_stage);
           return (
             <li
               key={profile.id}

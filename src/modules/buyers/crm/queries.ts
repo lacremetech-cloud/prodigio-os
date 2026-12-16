@@ -971,11 +971,16 @@ export async function listBuyersForProperty(
 ): Promise<PropertyBuyerRow[]> {
   const supabase = await createSupabaseServerClient();
 
+  /* LES LIGNES MARQUEES DOUBLON NE COMPTENT PAS. Sans ce filtre, la vue
+     retenait la PLUS RECENTE des manifestations d'une personne sur ce bien,
+     donc justement celle qui redouble l'autre : la date affichee etait celle
+     du second clic, pas celle de la vraie demande. */
   const { data: interestRows } = await supabase
     .from("buyer_interests")
     .select("*")
     .eq("property_id", propertyId)
     .not("buyer_profile_id", "is", null)
+    .is("doublon_de", null)
     .order("created_at", { ascending: false });
 
   const interests = (interestRows ?? []) as BuyerInterestRow[];
