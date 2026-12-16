@@ -19,6 +19,7 @@ import {
 } from "@/modules/buyers/crm/navigation";
 import { comptesParProjet } from "@/modules/buyers/crm/comptes";
 import { lireQualificationFiltre } from "@/modules/buyers/crm/qualification-filtre";
+import { lireResponsable } from "@/modules/buyers/crm/responsable";
 
 export const metadata: Metadata = { title: "Acquéreurs" };
 
@@ -54,6 +55,11 @@ export default async function BuyersInboxPage({
   /* Le niveau de qualification vient de l'adresse, comme la tranche de budget :
      c'est ce qui le conserve en passant du pipeline à la liste. */
   const qualif = lireQualificationFiltre(params.qualification);
+  /* Qui traite le dossier — le quatrième axe. Lu ici pour que la barre de
+     projets le reporte dans ses liens : sans ça, filtrer « À moi » puis
+     choisir un projet rendait les dossiers de toute l'équipe. Le filtrage
+     lui-même est appliqué par `BuyerInbox`, dans le navigateur. */
+  const responsable = lireResponsable(params.responsable);
   /* L'ordre de la liste et la recherche viennent de l'adresse, comme les
      filtres : c'est ce qui les rend au retour d'une fiche, et ce qui permet
      d'envoyer à un collègue « ma liste, triée par arrivée ». */
@@ -88,6 +94,16 @@ export default async function BuyersInboxPage({
               cherche à côté de la liste dont les fiches ont disparu. Sans
               compteur — cet écran est le chemin chaud du commercial, il ne
               mérite pas une requête de plus pour un nombre décoratif. */}
+          {/* LES PARTENAIRES, pour tout le monde : c'est au commercial de
+              savoir ce que devient ce qu'il a confié. Ici et non dans le menu
+              permanent, pour la même raison que les archives — on le cherche à
+              côté de la liste dont les dossiers sont partis. */}
+          <Link prefetch={false}
+            href="/crm/acquereurs/partenaires"
+            className="crm-btn crm-btn--sm crm-btn--ghost"
+          >
+            Partenaires
+          </Link>
           {canArchiveBuyer(session.roles) ? (
             <Link prefetch={false}
               href="/crm/acquereurs/archives"
@@ -122,6 +138,7 @@ export default async function BuyersInboxPage({
         signal={signal}
         budget={typeof params.budget === "string" ? params.budget : undefined}
         qualification={qualif}
+        responsable={responsable}
         comptes={comptes}
         base={{ liste: "/crm/acquereurs", pipeline: "/crm/acquereurs/pipeline" }}
       />
@@ -153,9 +170,7 @@ export default async function BuyersInboxPage({
         /* Étape et responsable viennent de l'adresse eux aussi : c'est ce qui
            les fait survivre au « Précédent » du navigateur. */
         stageInitial={typeof params.stage === "string" ? params.stage : undefined}
-        responsableInitial={
-          typeof params.responsable === "string" ? params.responsable : undefined
-        }
+        responsableInitial={responsable}
         signalInitial={signal}
         triInitial={tri}
         rechercheInitiale={recherche}
@@ -172,6 +187,7 @@ export default async function BuyersInboxPage({
           signal,
           budget: typeof params.budget === "string" ? params.budget : undefined,
           qualification: qualif,
+          responsable,
           tri,
           recherche,
         })}

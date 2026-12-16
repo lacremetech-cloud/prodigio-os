@@ -30,6 +30,7 @@ function ligne(over: Partial<BuyerInboxRow> = {}): BuyerInboxRow {
     lastPropertyLabel: "Villa Verdun",
     assigneeNames: [],
     assigneeIds: [],
+    transmisA: [],
     nextActionAt: null,
     nextActionTitle: null,
     nextActionId: null,

@@ -310,6 +310,195 @@ export async function unassignBuyerAction(input: unknown): Promise<ActionResult>
   return { ok: true };
 }
 
+// --- Transmission à une agence partenaire -------------------------------------
+/**
+ * CONFIER UN ACQUÉREUR À UN PARTENAIRE, ET SAVOIR CE QU'IL EN ADVIENT.
+ *
+ * Les partenaires qui font les visites ne rendent pas compte de leur
+ * traitement, et l'un d'eux sort les leads vers son propre CRM : on confie des
+ * gens, on ne sait pas ce qu'ils deviennent, et on n'a rien à opposer le jour
+ * où il faut décider quel partenaire garder.
+ *
+ * LA TRANSMISSION N'EST PAS BLOQUÉE FAUTE DE CONSENTEMENT. Les formulaires ne
+ * posent pas encore la question (étape 4) : exiger un consentement
+ * aujourd'hui interdirait TOUTE transmission, y compris celles que
+ * Jean-Charles fait déjà à la main sur Les Airelles. La base enregistre donc
+ * la transmission ET un `privacy_records` de finalité
+ * `transmission_partenaire` dont le choix vaut `non_demande` tant que personne
+ * n'a répondu : la trace existe avant le verrou, et le jour où le verrou
+ * arrive on saura exactement qui a été confié sans avoir rien demandé.
+ *
+ * Le motif est OBLIGATOIRE : « pourquoi celui-là chez celui-ci » est la seule
+ * chose qu'on ne retrouve plus six mois après.
+ */
+const transmettreSchema = z.object({
+  buyerProfileId: uuid,
+  organizationId: uuid,
+  /* Un motif vide passerait la contrainte de la base en tant que chaîne non
+     nulle ; `trim().min(1)` refuse les espaces avant de faire l'aller-retour. */
+  motif: z.string().trim().min(1, "Dites pourquoi.").max(500),
+  buyerInterestId: uuid.nullable().optional(),
+  /* Une date au format du jour, pas un horodatage : on relance un jour, pas à
+     une heure. */
+  relanceLe: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide.")
+    .nullable()
+    .optional(),
+});
+
+export async function transmettrePartenaireAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = transmettreSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const d = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_buyer_transmettre", {
+    p_buyer_profile_id: d.buyerProfileId,
+    p_organization_id: d.organizationId,
+    p_motif: d.motif,
+    p_buyer_interest_id: d.buyerInterestId ?? null,
+    p_relance_le: d.relanceLe ?? null,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidateBuyer(d.buyerProfileId);
+  return { ok: true };
+}
+
+/**
+ * Noter ce que le partenaire a fait du dossier.
+ *
+ * ON NE RECULE PAS : la colonne garde le stade le plus avancé ATTEINT, et noter
+ * « rappelé » après une visite effacerait la visite des compteurs. La base
+ * refuse le recul en silence (`{ok, inchange}`) plutôt qu'en erreur — ce n'est
+ * pas une faute du commercial, il n'y a simplement rien à écrire.
+ */
+const retourSchema = z.object({
+  transmissionId: uuid,
+  retour: z.enum(["transmis", "rappele", "rdv", "visite", "vente", "sans_suite"]),
+  note: optionalText(1000),
+  relanceLe: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide.")
+    .nullable()
+    .optional(),
+  /** Sert à rafraîchir la fiche : la base n'en a pas besoin. */
+  buyerProfileId: uuid,
+});
+
+export async function noterRetourTransmissionAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = retourSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const d = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_buyer_transmission_retour", {
+    p_transmission_id: d.transmissionId,
+    p_retour: d.retour,
+    p_note: d.note ?? null,
+    p_relance_le: d.relanceLe ?? null,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidateBuyer(d.buyerProfileId);
+  return { ok: true };
+}
+
+/**
+ * Annuler une transmission posée par erreur.
+ *
+ * ON MARQUE, ON NE SUPPRIME PAS : la ligne reste, datée et motivée. Supprimer
+ * effacerait la preuve qu'un dossier a bien quitté la maison, ce qui est
+ * exactement ce qu'on cherche à pouvoir montrer.
+ */
+export async function annulerTransmissionAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = z
+    .object({
+      transmissionId: uuid,
+      motif: z.string().trim().min(1, "Dites pourquoi.").max(500),
+      buyerProfileId: uuid,
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const d = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_buyer_transmission_annuler", {
+    p_transmission_id: d.transmissionId,
+    p_motif: d.motif,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidateBuyer(d.buyerProfileId);
+  return { ok: true };
+}
+
+// --- Les partenaires eux-mêmes (administrateur) -------------------------------
+/**
+ * NOMMER UN PARTENAIRE, L'ACTIVER, LE SUSPENDRE.
+ *
+ * Les partenaires SONT des Organisations : il n'y a pas de table
+ * « partenaires », ce serait un deuxième objet pour la même chose. Créer passe
+ * par `crm_register_partner_organization`, qui existait déjà pour les mandats
+ * — rien de neuf à écrire pour ça.
+ *
+ * ON SUSPEND, ON NE SUPPRIME JAMAIS. Les transmissions posées pointent sur
+ * l'organisation : la supprimer effacerait à qui l'on a confié qui, c'est-à-dire
+ * exactement ce qu'on cherche à pouvoir montrer. Un partenaire suspendu n'est
+ * plus proposable, son nom reste lisible sur les transmissions passées.
+ */
+export async function nommerPartenaireAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = z
+    .object({ nom: z.string().trim().min(1, "Donnez un nom.").max(120) })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  /* L'identifiant lisible se dérive du nom : demander un « slug » à un
+     administrateur, c'est lui demander un détail technique dont il n'a que
+     faire. La base le renettoie de toute façon. */
+  const slug = parsed.data.nom
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!slug) return { ok: false, error: "Ce nom ne donne aucun identifiant lisible." };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_register_partner_organization", {
+    p_name: parsed.data.nom,
+    p_slug: slug,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidatePath("/crm/acquereurs/partenaires");
+  return { ok: true };
+}
+
+export async function changerStatutPartenaireAction(input: unknown): Promise<ActionResult> {
+  await requireCrmSession();
+  const parsed = z
+    .object({ organizationId: uuid, statut: z.enum(["actif", "suspendu"]) })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Saisie invalide." };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("crm_partenaire_statut", {
+    p_organization_id: parsed.data.organizationId,
+    p_statut: parsed.data.statut,
+  });
+  if (error) return { ok: false, error: humanize(error.code, error.message) };
+  revalidatePath("/crm/acquereurs/partenaires");
+  /* La liste et la fiche proposent les partenaires actifs : les rafraîchir
+     évite d'offrir un destinataire que la base vient de refuser. */
+  revalidateBuyer();
+  return { ok: true };
+}
+
 // --- Critères de recherche (saisie humaine) -----------------------------------
 const criteriaSchema = z.object({
   buyerProfileId: uuid,

@@ -100,9 +100,17 @@ describe("surface EXECUTE — classification", () => {
     //      mal déclaré sans écraser la déclaration d'origine. Il a fallu
     //      écrire en base à la main pour Yves GUENIN avant qu'elle existe.
     //
-    expect(BUYER_EXECUTE_SURFACE).toHaveLength(22);
+    //    + les trois fonctions de TRANSMISSION À UN PARTENAIRE
+    //      (`20261216155333`) : confier un acquéreur, noter ce que le
+    //      partenaire en a fait, annuler une transmission posée par erreur.
+    //      Porte ordinaire du traitement, commerciaux compris.
+    //    + `crm_partenaire_statut` (`20261216161155`), administrateur SEUL :
+    //      activer ou suspendre une agence partenaire. On suspend, on ne
+    //      supprime pas — les transmissions posées pointent sur
+    //      l'organisation.
+    expect(BUYER_EXECUTE_SURFACE).toHaveLength(26);
     const names = BUYER_EXECUTE_SURFACE.map((e) => functionName(e.signature));
-    expect(new Set(names).size).toBe(22);
+    expect(new Set(names).size).toBe(26);
   });
 
   it("ne déclare aucun helper interne avec un droit anon ou authenticated", () => {

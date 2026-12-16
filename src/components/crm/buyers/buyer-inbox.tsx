@@ -34,6 +34,12 @@ import {
   qualificationCorrespond,
 } from "@/modules/buyers/crm/qualification-filtre";
 import { lireTri, TRI_PAR_DEFAUT, type TriAcquereurs } from "@/modules/buyers/crm/navigation";
+import {
+  RESPONSABLE_AUCUN,
+  RESPONSABLE_TOUS,
+  libelleResponsable,
+  responsableCorrespond,
+} from "@/modules/buyers/crm/responsable";
 
 /**
  * Boîte de réception opérationnelle des acquéreurs.
@@ -290,9 +296,9 @@ export function BuyerInbox({
         if (!hay.includes(needle)) return false;
       }
       if (stage !== "tous" && r.stage !== stage) return false;
-      if (owner && owner !== "tous") {
-        if (owner === "aucun" ? !r.unassigned : !r.assigneeIds.includes(owner)) return false;
-      }
+      /* Le prédicat vit dans `responsable` : le pipeline applique EXACTEMENT
+         le même, et les deux vues ne peuvent plus donner deux nombres. */
+      if (!responsableCorrespond(r, owner)) return false;
       if (budget !== "tous" && !budgetCorrespond(r, budget)) return false;
       if (qualif !== "tous" && !qualificationCorrespond(r, qualif)) return false;
       if (!porteLeSignal(r, signal)) return false;
@@ -362,15 +368,18 @@ export function BuyerInbox({
       });
     }
     if (owner !== "tous") {
-      const nom =
-        owner === "aucun" ? "Non affecté" : (members.find((m) => m.userId === owner)?.name ?? owner);
-      actifs.push({ libelle: `responsable « ${nom} »`, retirer: () => setOwner("tous") });
+      /* `libelleResponsable` dit « À moi » plutôt que mon propre nom : on sait
+         qui on est, le relire n'apprend rien. */
+      actifs.push({
+        libelle: `responsable « ${libelleResponsable(owner, members, moiUserId)} »`,
+        retirer: () => setOwner(RESPONSABLE_TOUS),
+      });
     }
     if (search.trim()) {
       actifs.push({ libelle: `recherche « ${search.trim()} »`, retirer: () => setSearch("") });
     }
     return actifs;
-  }, [signal, budget, qualif, stage, owner, search, members]);
+  }, [signal, budget, qualif, stage, owner, search, members, moiUserId]);
 
   /** Revenir a la liste entiere d'un seul geste. */
   function toutRetirer() {
@@ -413,6 +422,34 @@ export function BuyerInbox({
     }
     return cases.size;
   }, [rows]);
+
+  /**
+   * « À MOI » EN UN CLIC.
+   *
+   * Le filtre par responsable existait déjà, mais replié sous « Filtrer et
+   * trier » : il fallait ouvrir le bloc, dérouler un menu et y chercher son
+   * propre nom. Trois gestes pour la question qu'on se pose en arrivant le
+   * matin — et sur Les Airelles, où 378 des 392 demandes n'ont encore personne,
+   * c'est le geste du quotidien.
+   *
+   * « Non affectés » REVIENT ICI, et c'est un revirement assumé : il avait été
+   * retiré des filtres rapides le 10/11 parce qu'il « gardait neuf lignes sur
+   * dix » et ne séparait donc rien. Le constat était juste, le rangement non :
+   * ce n'est pas un signal sur l'état d'un dossier, c'est l'axe « qui le
+   * traite ». À côté de « À moi », sur sa propre rangée, il répond à une vraie
+   * question — qu'est-ce que personne n'a pris ? — au lieu de concurrencer
+   * « en retard » ou « nouveau ».
+   *
+   * « À moi » n'écrit pas une valeur symbolique mais MON identifiant : un lien
+   * partagé montre donc les dossiers de celui qui l'envoie, pas ceux du
+   * lecteur. C'est ce qu'on attend d'un lien qu'on envoie pour se faire aider.
+   */
+  const pastillesResponsable = useMemo(() => {
+    const p: { value: string; label: string }[] = [{ value: RESPONSABLE_TOUS, label: "Tous" }];
+    if (moiUserId) p.push({ value: moiUserId, label: "À moi" });
+    p.push({ value: RESPONSABLE_AUCUN, label: "Non affectés" });
+    return p;
+  }, [moiUserId]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -523,6 +560,38 @@ export function BuyerInbox({
         })}
       </div>
 
+      {/* QUI TRAITE : « Tous / À moi / Non affectés ». Voir
+          `pastillesResponsable` pour le pourquoi.
+
+          La rangée disparaît quand les lignes ne PEUVENT pas se séparer par
+          responsable — un seul cas distinct à l'écran, et les trois pastilles
+          ne seraient que trois formulations de la même réponse. Même critère
+          que le menu déroulant au-dessus, et le filtre reste joignable par
+          l'adresse (`?responsable=`). */}
+      {responsablesDistincts > 1 ? (
+        <div className="crm-rapides" role="group" aria-label="Responsable">
+          {pastillesResponsable.map((p) => {
+            /* Croisé avec le signal courant, mais pas avec le responsable
+               courant — sinon les autres pastilles afficheraient zéro. */
+            const n = rows.filter(
+              (r) => porteLeSignal(r, signal) && responsableCorrespond(r, p.value),
+            ).length;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                className="crm-rapide"
+                aria-pressed={owner === p.value}
+                onClick={() => setOwner(p.value)}
+              >
+                {p.label}
+                <span className="crm-rapide__n">{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       {/* LE BUDGET, SUR SA PROPRE RANGEE. C'etait un menu deroulant replie
           sous « Filtrer et trier » : trois clics pour une question qu'on se
           pose a chaque session. Deux axes separes, donc deux rangees — on
@@ -534,7 +603,10 @@ export function BuyerInbox({
              courant, mais pas avec la tranche courante — sinon toutes les
              autres afficheraient zero. */
           const n = rows.filter(
-            (r) => porteLeSignal(r, signal) && budgetCorrespond(r, b.value),
+            (r) =>
+              porteLeSignal(r, signal) &&
+              responsableCorrespond(r, owner) &&
+              budgetCorrespond(r, b.value),
           ).length;
           return (
             <button
@@ -568,6 +640,7 @@ export function BuyerInbox({
           const n = rows.filter(
             (r) =>
               porteLeSignal(r, signal) &&
+              responsableCorrespond(r, owner) &&
               budgetCorrespond(r, budget) &&
               qualificationCorrespond(r, q.value),
           ).length;
@@ -892,6 +965,17 @@ function BuyerRow({
         ) : (
           <Manque>Non affecté</Manque>
         )}
+        {/* CONFIÉ À UN PARTENAIRE, et toujours en cours chez lui. Sans cette
+            marque, un commercial rappelle quelqu'un que le partenaire vient
+            d'avoir au téléphone — c'est exactement ce qu'on cherche à éviter
+            en gardant la trace des transmissions. Les ventes, les dossiers
+            sans suite et les transmissions annulées ne s'affichent pas : le
+            dossier n'est plus chez personne. */}
+        {row.transmisA.length > 0 ? (
+          <span className="crm-ellipsis text-[11.5px] text-[var(--crm-text-dim)]">
+            Confié à {row.transmisA.join(", ")}
+          </span>
+        ) : null}
       </div>
 
       {/* Prochaine action */}

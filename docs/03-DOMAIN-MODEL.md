@@ -487,6 +487,7 @@ dupliquant. Détail complet : [20-CRM-ACQUEREURS.md](20-CRM-ACQUEREURS.md).
 | **Critères de recherche** | Ce que l'acquéreur recherche (types, localisations, fourchette de budget, horizon, financement). Amorcés depuis le funnel, puis **verrouillés dès qu'un humain les affine**. | `buyer_search_criteria` |
 | **BuyerAssignment** | Relation N-N Profil acquéreur ↔ Utilisateur, avec responsabilité. Miroir d'`OpportunityAssignment`. | `buyer_assignments` |
 | **Intérêt acquéreur** | Manifestation d'intérêt **ponctuelle**, rattachée à **un bien**. Soumission d'origine conservée telle quelle. | `buyer_interests` (existante, rattachée) |
+| **Transmission partenaire** | Un dossier acquéreur **confié à une agence partenaire**, avec son motif, la date de relance attendue et le stade le plus avancé atteint (`transmis` → `rappele` → `rdv` → `visite` → `vente`, ou `sans_suite`). La ligne n'est **jamais supprimée** : une transmission posée par erreur est marquée annulée, motif à l'appui. | `buyer_transmissions` |
 
 ### Distinctions fondamentales ajoutées
 
@@ -503,6 +504,20 @@ dupliquant. Détail complet : [20-CRM-ACQUEREURS.md](20-CRM-ACQUEREURS.md).
   à des *biens réels*. Il reste une **recommandation**, jamais une décision.
 - **Pipeline Mandats ≠ pipeline Acquéreurs.** Deux cycles distincts, deux jeux
   d'étapes, deux Kanban.
+- **Affectation ≠ transmission.** Affecter confie le dossier à un **Utilisateur**
+  de la maison (`buyer_assignments`) ; transmettre le confie à une **Organisation
+  partenaire** (`buyer_transmissions`). Les deux répondent à « qui s'en
+  occupe », mais pas de la même personne ni avec les mêmes droits : un
+  partenaire n'a **aucun accès** au CRM (voir
+  [06-ACCESS-MODEL.md](06-ACCESS-MODEL.md) §6).
+- **Étape du pipeline ≠ stade de transmission.** L'étape dit où en est le
+  traitement **chez nous** ; le stade dit où en est le dossier **chez le
+  partenaire**. Deux échelles, deux colonnes, et aucune ne déplace l'autre.
+- **Un partenaire est une Organisation**, pas un objet de plus. Il n'existe
+  aucune table « partenaires » : ce serait un deuxième objet pour la même chose.
+  Un partenaire se retire en passant l'organisation à `suspendu`
+  (`crm_partenaire_statut`), jamais en la supprimant — les transmissions posées
+  pointent dessus.
 
 ### Objets réutilisés (aucune table en double)
 
@@ -523,6 +538,31 @@ pipeline** et de l'`OpportunityOutcome` du parcours mandat. Le **motif de perte
 est obligatoire**, l'enregistrement est réservé aux rôles décisionnaires et
 tracé dans le journal d'audit. La réouverture d'un dossier clos est également
 une décision motivée et tracée.
+
+### Transmission à une agence partenaire
+
+Migrations `20261216155213` à `20261216155409` et `20261216161155`.
+
+Les partenaires qui font les visites ne rendaient **aucun compte** de leur
+traitement, et l'un d'eux sort les leads vers son propre CRM : on confiait des
+gens sans savoir ce qu'ils devenaient, donc sans rien à opposer le jour où il
+faut décider quel partenaire garder.
+
+- **Le motif est obligatoire** : « pourquoi celui-là chez celui-ci » est
+  exactement ce qu'on ne retrouve plus six mois après.
+- **Le stade est le plus avancé ATTEINT**, et non le dernier événement en date.
+  Les compteurs par partenaire se lisent donc **cumulativement** : une personne
+  arrivée en visite compte aussi dans « rappelés » et dans « rendez-vous ».
+  Compter le dernier événement la ferait disparaître des étapes qu'elle a
+  pourtant franchies, et l'entonnoir présenté au partenaire serait faux —
+  toujours à son désavantage. On ne **recule** jamais un stade ; un stade moins
+  avancé n'écrit rien (`{ ok, inchange: true }`).
+- **`sans_suite` n'est pas un progrès, c'est une sortie** : rang −1, compté à
+  part, jamais dans l'entonnoir de travail.
+- **Le consentement est tracé, pas exigé** : chaque transmission écrit un
+  `PrivacyRecord` de finalité `transmission_partenaire`, dont le choix vaut
+  `non_demande` tant que les formulaires ne posent pas la question. Décision du
+  16/12/2026, voir [05-OPEN-QUESTIONS.md](05-OPEN-QUESTIONS.md) n° 53.
 
 Sur les neuf étapes du pipeline (décision de Victor du 23/11/2026, migration
 `20261123200000_formulaires_acquereur_neuf_etapes`) : une **offre** place le

@@ -5,13 +5,23 @@ futures sessions Claude Code travaillant sur ce dépôt. Lis-le intégralement a
 toute action et respecte-le à la lettre. En cas de conflit entre une demande
 ponctuelle et ce document, signale la contradiction avant d'agir.
 
-> **Statut actuel du dépôt : fondation technique initialisée.**
+> **Statut actuel du dépôt : EN PRODUCTION, utilisé tous les jours.**
 > Le socle applicatif (Next.js App Router, TypeScript strict, Tailwind, ESLint,
-> Vitest, Zod) est en place et validé (`lint`, `typecheck`, `test:run`, `build`).
-> **Aucun service externe n'est encore connecté** : ni Supabase (base, auth,
-> stockage), ni Vercel (hébergement). Le funnel Mandats et le CRM ne sont pas
-> développés. Voir le [README](README.md) et la
+> Vitest, Zod) est en place. **Supabase et Vercel sont connectés** : la branche
+> `main` est servie sur `https://go.prodigio.fr`, et plusieurs commerciaux y
+> travaillent leurs leads chaque jour. Le funnel Mandats, le funnel Acquéreur
+> public et les deux CRM (Mandats, Acquéreurs) sont développés et en service.
+>
+> Conséquence directe pour toute session : **on fait évoluer l'existant, ce
+> n'est pas une refonte.** Aucune donnée ne se supprime ni ne s'écrase ; toute
+> reprise est rejouable et commence par un essai à blanc ; pousser sur `main`
+> déploie. Voir [LIVRAISON.md](LIVRAISON.md), le [README](README.md) et la
 > [feuille de route](docs/04-ROADMAP.md).
+>
+> *(Cet en-tête annonçait encore « aucun service externe n'est encore
+> connecté » le 16/12/2026, alors que la première migration date du 29/07/2026
+> et que le CRM sert depuis des mois : une session qui le lisait en premier
+> partait sur une base fausse.)*
 
 ---
 

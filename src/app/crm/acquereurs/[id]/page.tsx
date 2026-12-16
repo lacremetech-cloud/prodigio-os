@@ -54,6 +54,10 @@ import {
   BuyerTaskList,
 } from "@/components/crm/buyers/buyer-actions";
 import { SuiviCommercial } from "@/components/crm/buyers/suivi-commercial";
+import {
+  TransmissionPartenaire,
+  type LigneTransmissionAffichee,
+} from "@/components/crm/buyers/transmission-partenaire";
 import { ArchiverContact } from "@/components/crm/buyers/archiver-contact";
 import { changementsLisibles } from "@/modules/buyers/crm/journal";
 import { etatFigePertinent } from "@/modules/buyers/crm/reprise";
@@ -164,6 +168,36 @@ export default async function BuyerProfilePage({
   });
   const { profile, interests, assignees, tasks, activities, auditEvents, auditIndisponible, members } =
     detail;
+
+  /*
+   * CE QU'ON A CONFIÉ, ET À QUI.
+   *
+   * Le nom du partenaire et le libellé du bien sont résolus ICI, côté serveur :
+   * le composant reçoit des phrases, pas des identifiants à rapprocher.
+   *
+   * Les partenaires SUSPENDUS sont lus eux aussi, uniquement pour nommer les
+   * transmissions déjà posées : sans cela, suspendre une agence remplacerait son
+   * nom par un identifiant sur toutes les fiches où on lui avait confié
+   * quelqu'un. Seules les actives sont proposées comme destinataires.
+   */
+  const bienParDemande = new Map(
+    interests.map((i) => [i.interest.id, i.propertyLabel] as const),
+  );
+  const transmissions: LigneTransmissionAffichee[] = detail.transmissions.map((t) => ({
+    id: t.id,
+    organizationId: t.organization_id,
+    partenaireNom:
+      detail.partenaires.find((o) => o.id === t.organization_id)?.name ?? "Partenaire retiré",
+    bienLabel: t.buyer_interest_id ? (bienParDemande.get(t.buyer_interest_id) ?? null) : null,
+    transmisLe: t.transmis_le,
+    motif: t.motif,
+    retour: t.retour,
+    retourLe: t.retour_le,
+    retourNote: t.retour_note,
+    relanceLe: t.relance_le,
+    annuleLe: t.annule_le,
+    annuleMotif: t.annule_motif,
+  }));
 
   /*
    * Tentatives et dernier appel PAR MANIFESTATION, dérivés des activités déjà
@@ -745,6 +779,33 @@ export default async function BuyerProfilePage({
               canAssign={canReassignBuyers}
               canSelfAssign={canOperateBuyers}
               currentUserId={session.userId}
+            />
+          </section>
+
+          {/* CONFIER À UN PARTENAIRE — à côté de l'affectation, et non dans
+              les actions dédiées : confier à une agence et confier à un
+              collègue sont la même question, « qui s'en occupe ». */}
+          <section className="crm-panel p-4">
+            <SectionTitle eyebrow="Partenaires" title="Confié à" />
+            <TransmissionPartenaire
+              buyerProfileId={profile.id}
+              transmissions={transmissions}
+              partenaires={detail.partenaires.filter((p) => p.actif)}
+              demandes={interests.map((i) => ({
+                id: i.interest.id,
+                /* Un bien sans libellé reste choisissable : c'est la demande
+                   qu'on confie, et la nommer « Bien sans nom » vaut mieux que
+                   la faire disparaître de la liste. */
+                label: i.propertyLabel ?? "Bien sans nom",
+              }))}
+              consentement={detail.consentementTransmission}
+              /* Qui peut TRAITER un dossier peut le confier : la base applique
+                 la même règle (`crm_buyer_transmettre` passe par
+                 `crm_buyer_can_operate`). */
+              peutTransmettre={canOperateBuyers}
+              /* Le jour vient du serveur : lire l'horloge au rendu donnerait
+                 une date au serveur et une autre dans le navigateur. */
+              jour={new Date().toISOString().slice(0, 10)}
             />
           </section>
 

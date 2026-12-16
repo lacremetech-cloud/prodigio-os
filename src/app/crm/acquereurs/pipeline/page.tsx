@@ -25,6 +25,12 @@ import {
   lireQualificationFiltre,
   qualificationCorrespond,
 } from "@/modules/buyers/crm/qualification-filtre";
+import {
+  RESPONSABLE_AUCUN,
+  RESPONSABLE_TOUS,
+  lireResponsable,
+  responsableCorrespond,
+} from "@/modules/buyers/crm/responsable";
 
 export const metadata: Metadata = { title: "Pipeline Acquéreurs" };
 
@@ -67,6 +73,12 @@ export default async function BuyersPipelinePage({
      « les plus d'1 M€ encore à qualifier » est la question qu'on se pose, pas
      « soit le budget, soit la qualification ». */
   const qualif = lireQualificationFiltre(params.qualification);
+  /* QUATRIÈME AXE : qui traite le dossier.
+     Le pipeline ne lisait PAS `?responsable=`. La liste l'écrivait pourtant
+     dans l'adresse, et les deux vues partagent leurs liens : passer de la
+     liste au tableau perdait le filtre sans rien dire, et le tableau annonçait
+     alors plus de cartes que la liste n'avait de lignes. */
+  const responsable = lireResponsable(params.responsable);
   /* La recherche vient de l'adresse, comme les filtres : c'est ce qui la rend
      au retour d'une fiche au lieu de rouvrir le pipeline entier. */
   const recherche = lireRecherche(params.q);
@@ -81,6 +93,7 @@ export default async function BuyersPipelinePage({
       annoncer son propre nombre, et non zero des qu'une autre est choisie. */
   function dansLeSignal(i: (typeof items)[number]): boolean {
     const ligne = toInboxRow(i);
+    if (!responsableCorrespond(ligne, responsable)) return false;
     if (!qualificationCorrespond(ligne, qualif)) return false;
     if (!porteLeSignal(ligne, signal)) return false;
     if (signal === "non_qualifies" || demandeLesNonQualifies(qualif)) return true;
@@ -91,6 +104,9 @@ export default async function BuyersPipelinePage({
       qualifies. */
   function dansLePipeline(i: (typeof items)[number]): boolean {
     const ligne = toInboxRow(i);
+    /* Le MÊME prédicat que la liste, pris dans le même module : c'est ce qui
+       empêche les deux vues de répondre deux nombres à la même question. */
+    if (!responsableCorrespond(ligne, responsable)) return false;
     if (!budgetCorrespond(ligne, budget)) return false;
     if (!qualificationCorrespond(ligne, qualif)) return false;
     if (!porteLeSignal(ligne, signal)) return false;
@@ -123,6 +139,24 @@ export default async function BuyersPipelinePage({
     toKanbanCard(item, definitionQualification(item.qualification).label),
   );
 
+  /* Combien de « cases responsable » les cartes occupent vraiment : chaque
+     responsable rencontré, plus « non affectés » s'il reste des dossiers que
+     personne n'a pris. À un seul, le filtre ne peut rendre que tout ou rien. */
+  const responsablesDistincts = new Set(
+    visibles.flatMap((i) => {
+      const ligne = toInboxRow(i);
+      return [...(ligne.assigneeIds ?? []), ...(ligne.unassigned ? [RESPONSABLE_AUCUN] : [])];
+    }),
+  ).size;
+
+  /* « À moi » écrit MON identifiant, et non une valeur symbolique : un lien
+     partagé montre les dossiers de celui qui l'envoie, pas ceux du lecteur. */
+  const pastillesResponsable: { value: string; label: string }[] = [
+    { value: RESPONSABLE_TOUS, label: "Tous" },
+    ...(session.userId ? [{ value: session.userId, label: "À moi" }] : []),
+    { value: RESPONSABLE_AUCUN, label: "Non affectés" },
+  ];
+
   /* Un compte suspendu — le compte de recette, par exemple — ne doit pas être
      proposé : on croirait avoir confié le dossier. La règle vit dans un seul
      endroit, `membresAffectables`. */
@@ -144,6 +178,7 @@ export default async function BuyersPipelinePage({
         signal={signal}
         budget={budget}
         qualification={qualif}
+        responsable={responsable}
         comptes={comptes}
         base={{ liste: "/crm/acquereurs", pipeline: "/crm/acquereurs/pipeline" }}
       />
@@ -177,6 +212,7 @@ export default async function BuyersPipelinePage({
              courant, sinon toutes les autres afficheraient zero. */
           const n = visibles.filter((i) => {
             const ligne = toInboxRow(i);
+            if (!responsableCorrespond(ligne, responsable)) return false;
             if (!budgetCorrespond(ligne, budget)) return false;
             if (!qualificationCorrespond(ligne, qualif)) return false;
             if (!porteLeSignal(ligne, f.signal)) return false;
@@ -192,6 +228,7 @@ export default async function BuyersPipelinePage({
                 signal: f.signal,
                 budget,
                 qualification: qualif,
+                responsable,
               })}`}
               /* Les MEMES classes que la liste : deux vues, une seule
                  apparence. Elles portaient deux habillages differents pour la
@@ -205,6 +242,54 @@ export default async function BuyersPipelinePage({
           );
         })}
       </div>
+
+      {/* QUI TRAITE : « Tous / À moi / Non affectés ».
+
+          La MÊME rangée que la liste, avec le même prédicat
+          (`responsableCorrespond`) et le même vocabulaire. Elle manquait
+          entièrement ici, et le filtre lui-même était ignoré : on filtrait
+          « À moi » dans la liste, on basculait sur le tableau, et tout
+          revenait sans que rien ne le dise.
+
+          Elle disparaît quand les cartes ne PEUVENT pas se séparer par
+          responsable — un seul cas distinct, et les pastilles ne seraient que
+          trois formulations de la même réponse. */}
+      {responsablesDistincts > 1 ? (
+        <div className="crm-rapides" role="group" aria-label="Responsable">
+          {pastillesResponsable.map((p) => {
+            /* Chaque pastille annonce ce QU'ELLE ouvrira : croisée avec le
+               signal, la tranche et la qualification courants, mais pas avec
+               le responsable courant — sinon les autres afficheraient zéro. */
+            const n = visibles.filter((i) => {
+              const ligne = toInboxRow(i);
+              if (!responsableCorrespond(ligne, p.value)) return false;
+              if (!budgetCorrespond(ligne, budget)) return false;
+              if (!qualificationCorrespond(ligne, qualif)) return false;
+              if (!porteLeSignal(ligne, signal)) return false;
+              if (signal === "non_qualifies" || demandeLesNonQualifies(qualif)) return true;
+              return ligne.qualification !== "non_qualifie";
+            }).length;
+            return (
+              <Link prefetch={false}
+                key={p.value}
+                href={`/crm/acquereurs/pipeline${ecrireNavigation({
+                  projets: selection,
+                  vue,
+                  signal,
+                  budget,
+                  qualification: qualif,
+                  responsable: p.value,
+                })}`}
+                className="crm-rapide"
+                aria-pressed={responsable === p.value}
+              >
+                {p.label}
+                <span className="crm-rapide__n">{n}</span>
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
 
       {/* LE BUDGET, SUR SA PROPRE RANGEE. « Ils ont besoin de trier les
           500 k – 1 M€ et les plus d'1 M€ assez rapidement » : c'etait un menu
@@ -226,6 +311,7 @@ export default async function BuyersPipelinePage({
                 signal,
                 budget: b.value,
                 qualification: qualif,
+                responsable,
               })}`}
               className="crm-rapide"
               aria-pressed={budget === b.value}
@@ -253,6 +339,7 @@ export default async function BuyersPipelinePage({
              afficheraient zéro. */
           const n = visibles.filter((i) => {
             const ligne = toInboxRow(i);
+            if (!responsableCorrespond(ligne, responsable)) return false;
             if (!budgetCorrespond(ligne, budget)) return false;
             if (!qualificationCorrespond(ligne, q.value)) return false;
             if (!porteLeSignal(ligne, signal)) return false;
@@ -268,6 +355,7 @@ export default async function BuyersPipelinePage({
                 signal,
                 budget,
                 qualification: q.value,
+                responsable,
               })}`}
               className="crm-rapide"
               aria-pressed={qualif === q.value}
@@ -294,6 +382,7 @@ export default async function BuyersPipelinePage({
           signal,
           budget,
           qualification: qualif,
+          responsable,
           recherche,
         })}
         rechercheInitiale={recherche}

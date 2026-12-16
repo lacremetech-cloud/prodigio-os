@@ -42,6 +42,7 @@ const dossier = (over: Partial<BuyerInboxRow> = {}): BuyerInboxRow =>
     projets: [],
     assigneeNames: [],
     assigneeIds: [],
+    transmisA: [],
     nextActionAt: null,
     nextActionTitle: null,
     nextActionId: null,

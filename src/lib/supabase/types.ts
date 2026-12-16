@@ -1049,6 +1049,45 @@ export type BuyerAssignmentRow = {
   released_at: string | null;
 };
 
+/**
+ * Un acquéreur confié à une agence partenaire, et ce qu'il en advient.
+ *
+ * La ligne n'est JAMAIS supprimée : une transmission posée par erreur est
+ * marquée annulée (`annule_le`), avec son motif. À qui on a confié qui, et
+ * quand, doit rester lisible — c'est la seule pièce qu'on puisse opposer le
+ * jour où il faut décider quel partenaire garder.
+ */
+export type BuyerTransmissionRow = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  buyer_profile_id: string;
+  /** La demande précise, quand on en confie une plutôt que la personne. */
+  buyer_interest_id: string | null;
+  /** Le bien concerné, recopié de la demande pour les compteurs. */
+  property_id: string | null;
+  /** Le partenaire : une Organisation de genre `agence_partenaire`. Il n'y a
+      pas de table « partenaires » — ce serait un deuxième objet pour la même
+      chose. */
+  organization_id: string;
+  transmis_le: string;
+  transmis_par: string | null;
+  /** Pourquoi on confie ce dossier. Obligatoire, et non vide. */
+  motif: string;
+  /** Quand réclamer un retour. `null` = on ne relance pas. */
+  relance_le: string | null;
+  /**
+   * Le stade le plus avancé ATTEINT, et non le dernier événement en date : les
+   * compteurs se lisent cumulativement (voir `modules/buyers/crm/transmissions`).
+   */
+  retour: "transmis" | "rappele" | "rdv" | "visite" | "vente" | "sans_suite";
+  retour_le: string | null;
+  retour_note: string | null;
+  annule_le: string | null;
+  annule_par: string | null;
+  annule_motif: string | null;
+};
+
 /** Facteur de matching explicable (miroir des tokens SQL). */
 export type BuyerMatchFactor = "budget" | "type_de_bien" | "localisation" | "disponibilite";
 
@@ -1672,6 +1711,7 @@ export interface Database {
       buyer_profiles: WithMutations<BuyerProfileRow>;
       buyer_search_criteria: WithMutations<BuyerSearchCriteriaRow>;
       buyer_assignments: WithMutations<BuyerAssignmentRow>;
+      buyer_transmissions: WithMutations<BuyerTransmissionRow>;
       communication_templates: WithMutations<CommunicationTemplateRow>;
       communication_messages: WithMutations<CommunicationMessageRow>;
       communication_outbox: WithMutations<CommunicationOutboxRow>;
@@ -1753,6 +1793,46 @@ export interface Database {
       };
       crm_buyer_claim: {
         Args: { p_buyer_profile_id: string };
+        Returns: Json;
+      };
+      /**
+       * Confier un acquéreur à une agence partenaire.
+       *
+       * Écrit aussi un `privacy_records` de finalité `transmission_partenaire`
+       * (choix `non_demande` tant que personne n'a répondu) : la trace existe
+       * avant le verrou de consentement, qui viendra à l'étape 4.
+       * Retourne `{ ok, id, consentement }`.
+       */
+      crm_buyer_transmettre: {
+        Args: {
+          p_buyer_profile_id: string;
+          p_organization_id: string;
+          p_motif: string;
+          p_buyer_interest_id: string | null;
+          p_relance_le: string | null;
+        };
+        Returns: Json;
+      };
+      /**
+       * Noter ce que le partenaire a fait du dossier.
+       *
+       * Ne RECULE jamais : un stade moins avancé que le stade courant n'écrit
+       * rien et retourne `{ ok, inchange: true }` — ce n'est pas une faute du
+       * commercial, il n'y a simplement rien à écrire.
+       */
+      crm_buyer_transmission_retour: {
+        Args: {
+          p_transmission_id: string;
+          p_retour: string;
+          p_note: string | null;
+          p_relance_le: string | null;
+        };
+        Returns: Json;
+      };
+      /** Annuler une transmission posée par erreur : on MARQUE la ligne
+          (`annule_le`, `annule_motif`), on ne la supprime pas. */
+      crm_buyer_transmission_annuler: {
+        Args: { p_transmission_id: string; p_motif: string };
         Returns: Json;
       };
       /** Rendre un dossier qu'on suit soi-même. La ligne est datée comme
@@ -2120,6 +2200,17 @@ export interface Database {
       };
       crm_register_partner_organization: {
         Args: { p_name: string; p_slug: string };
+        Returns: Json;
+      };
+      /**
+       * Activer ou suspendre une agence partenaire (administrateur seul).
+       *
+       * On SUSPEND, on ne supprime pas : les transmissions déjà posées
+       * pointent sur l'organisation, et la supprimer effacerait à qui l'on a
+       * confié qui. Un statut identique n'écrit rien (`{ ok, inchange }`).
+       */
+      crm_partenaire_statut: {
+        Args: { p_organization_id: string; p_statut: string };
         Returns: Json;
       };
       // --- Formulaire acquéreur universel ---

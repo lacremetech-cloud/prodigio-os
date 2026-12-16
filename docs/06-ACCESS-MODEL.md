@@ -152,10 +152,42 @@ dossier acquéreur.
 | **Rouvrir** un dossier clos | ✔ | ✔ | — | — | — |
 | Voir les coordonnées non masquées | ✔ | ✔ | ✔ | ✔ | — |
 | Consulter l'historique audité | ✔ | ✔ | — | — | — |
+| **Confier** un dossier à une agence partenaire | ✔ | ✔ | ✔ | ∂ | — |
+| Noter le **retour** du partenaire, annuler une transmission | ✔ | ✔ | ✔ | ∂ | — |
+| **Lire** le tableau des partenaires (transmis, visites, ventes) | ✔ | ✔ | ✔ | ✔ | — |
+| **Nommer, activer ou suspendre** une agence partenaire | ✔ | — | — | — | — |
 
 `∂` (agent immobilier) = **uniquement** les dossiers qui lui sont **affectés**
 (`buyer_assignments`) **ou** liés à un bien auquel il a accès via ses
 opportunités affectées.
+
+### Transmission à un partenaire — ce qu'elle n'est pas
+
+Confier un dossier à une agence partenaire **ne lui donne aucun accès au CRM**.
+La transmission est une **trace interne** : qui a été confié, à qui, pourquoi, et
+ce que le partenaire en a fait. Le partenaire ne lit rien, n'écrit rien, et n'a
+pas de compte — l'échange avec lui se fait hors de l'outil, comme aujourd'hui.
+La ligne `buyer_transmissions` ne change donc **aucune** frontière d'accès.
+
+- **Lecture** : `buyer_transmissions_read` reprend exactement la frontière des
+  dossiers (`crm_visible_buyer_profile_ids()`) — voir une transmission, c'est
+  voir le dossier qu'elle concerne, ni plus ni moins. `anon` : aucun privilège.
+- **Écriture** : `crm_buyer_transmettre`, `crm_buyer_transmission_retour` et
+  `crm_buyer_transmission_annuler` passent par `crm_buyer_can_operate()` — la
+  porte ordinaire du traitement, commerciaux compris : c'est celui qui a la
+  personne au téléphone qui décide de la confier.
+- **Les partenaires eux-mêmes** sont des Organisations (`kind =
+  'agence_partenaire'`). Les nommer et les suspendre est réservé à
+  l'**administrateur seul** (`crm_register_partner_organization`,
+  `crm_partenaire_statut`, toutes deux derrière
+  `crm_require_role('administrateur')`). **On suspend, on ne supprime pas** : les
+  transmissions posées pointent sur l'organisation.
+- **Trace de finalité** : chaque transmission écrit un `PrivacyRecord` de
+  finalité `transmission_partenaire`. Le consentement n'est pas un **verrou** en
+  l'état — les formulaires ne posent pas encore la question, et l'exiger
+  interdirait toute transmission. Le choix vaut alors `non_demande`, l'écran
+  l'annonce, et le verrou arrivera avec la question (n° 53 des questions
+  ouvertes).
 
 ### Pourquoi `partenaire_lecture` est exclu en V1
 

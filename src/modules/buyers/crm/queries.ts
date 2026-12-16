@@ -18,6 +18,7 @@ import type {
   BuyerProfileRow,
   BuyerQualification,
   BuyerSearchCriteriaRow,
+  BuyerTransmissionRow,
   ContactRow,
   PropertyRow,
   TaskRow,
@@ -90,6 +91,15 @@ export interface BuyerListItem {
   /** Les projets de la personne, avec l'identifiant de manifestation. */
   projets: { interestId: string; label: string }[];
   assignees: { userId: string; name: string; responsibility: string }[];
+  /**
+   * Les agences partenaires à qui ce dossier est confié EN CE MOMENT.
+   *
+   * Les annulées et les dossiers rendus n'y figurent pas : la question que
+   * pose la liste est « est-il chez quelqu'un d'autre en ce moment ? ». Sans
+   * cette marque, un commercial rappelle quelqu'un que le partenaire vient
+   * d'avoir au téléphone.
+   */
+  transmisA: string[];
   nextTask: TaskRow | null;
   overdue: boolean;
   noNextAction: boolean;
@@ -240,6 +250,8 @@ export async function loadBuyerList(
     { data: configsPubliques },
     { data: criteria },
     members,
+    { data: transmissionsListe },
+    { data: partenairesListe },
     { data: activityByProfile },
   ] = await Promise.all([
     /* PAGE PAR PAGE. L'API plafonne chaque reponse sans le dire : un simple
@@ -318,6 +330,28 @@ export async function loadBuyerList(
       PLAFOND_LISTE,
     ),
     getMembersMap(),
+    /* À QUI CE DOSSIER EST CONFIÉ EN CE MOMENT. Les annulées sont écartées
+       dès la base : elles ne répondent pas à la question que pose la liste. */
+    toutesLesLignes(
+      (de, a) =>
+        (unSeulProfil
+          ? supabase
+              .from("buyer_transmissions")
+              .select("buyer_profile_id, organization_id, retour")
+              .is("annule_le", null)
+              .eq("buyer_profile_id", unSeulProfil)
+          : supabase
+              .from("buyer_transmissions")
+              .select("buyer_profile_id, organization_id, retour")
+              .is("annule_le", null))
+          .order("id")
+          .range(de, a),
+      PLAFOND_LISTE,
+    ),
+    /* Le nom des partenaires : la liste affiche « Confié à JCA », pas un
+       identifiant. Ce sont des Organisations — il n'existe pas de table
+       « partenaires », ce serait un deuxième objet pour la même chose. */
+    supabase.from("organizations").select("id, name").eq("kind", "agence_partenaire"),
     /* Tentatives, dernier appel et dernière note : agrégés EN BASE. Rapatrier
        toutes les activités ferait grossir la charge avec le nombre d'appels
        passés, pour afficher deux nombres et une phrase.
@@ -425,6 +459,25 @@ export async function loadBuyerList(
     ((activityByProfile ?? []) as ResumeActivite[]).map((a) => [a.buyer_profile_id, a]),
   );
 
+  /* « Confié à qui », par personne. Une transmission close (vendue ou sans
+     suite) ne se marque plus : le dossier n'est plus en cours ailleurs. */
+  const nomPartenaire = new Map(
+    ((partenairesListe ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]),
+  );
+  const transmisParProfil = new Map<string, string[]>();
+  for (const t of (transmissionsListe ?? []) as {
+    buyer_profile_id: string;
+    organization_id: string;
+    retour: string;
+  }[]) {
+    if (t.retour === "vente" || t.retour === "sans_suite") continue;
+    const nom = nomPartenaire.get(t.organization_id);
+    if (!nom) continue;
+    const liste = transmisParProfil.get(t.buyer_profile_id) ?? [];
+    if (!liste.includes(nom)) liste.push(nom);
+    transmisParProfil.set(t.buyer_profile_id, liste);
+  }
+
   const now = Date.now();
   const items: BuyerListItem[] = [];
 
@@ -464,6 +517,7 @@ export async function loadBuyerList(
       })(),
       interestPropertyIds: tousBiens,
       assignees,
+      transmisA: transmisParProfil.get(profile.id) ?? [],
       budgetMinCents: criteriaByProfile.get(profile.id)?.budget_min_cents ?? null,
       budgetMaxCents: criteriaByProfile.get(profile.id)?.budget_max_cents ?? null,
     };
@@ -647,6 +701,8 @@ export interface BuyerInboxRow {
   projets: { interestId: string; label: string }[];
   assigneeNames: string[];
   assigneeIds: string[];
+  /** Les partenaires qui travaillent ce dossier en ce moment. */
+  transmisA: string[];
   nextActionAt: string | null;
   nextActionTitle: string | null;
   overdue: boolean;
@@ -696,6 +752,7 @@ export function toInboxRow(item: BuyerListItem): BuyerInboxRow {
     projets: item.projets,
     assigneeNames: item.assignees.map((a) => a.name),
     assigneeIds: item.assignees.map((a) => a.userId),
+    transmisA: item.transmisA,
     nextActionAt: item.nextTask?.due_at ?? null,
     nextActionTitle: item.nextTask?.title ?? null,
     nextActionId: item.nextTask?.id ?? null,
@@ -797,6 +854,32 @@ export interface BuyerProfileDetail {
   auditIndisponible: boolean;
   members: Map<string, MemberInfo>;
   offerPropertyLabel: string | null;
+  /**
+   * Les transmissions à un partenaire, les annulées comprises : on marque, on
+   * ne supprime pas, et la fiche doit pouvoir dire « confié le 3, annulé le 5 ».
+   */
+  transmissions: BuyerTransmissionRow[];
+  /**
+   * Les agences partenaires, actives ET suspendues.
+   *
+   * Les suspendues sont là pour une seule raison : NOMMER les transmissions
+   * déjà posées. Sans elles, suspendre un partenaire remplacerait son nom par
+   * un identifiant sur toutes les fiches où on lui avait confié quelqu'un. Le
+   * choix du destinataire, lui, ne retient que les actives — la base refuse de
+   * toute façon une organisation suspendue.
+   */
+  partenaires: { id: string; name: string; actif: boolean }[];
+  /**
+   * Cette personne a-t-elle accepté que son dossier soit confié à un tiers ?
+   *
+   * Presque toujours NON aujourd'hui : les formulaires ne posent pas encore la
+   * question (c'est l'étape 4). La transmission n'est donc PAS bloquée — elle
+   * le serait pour tout le monde, et Jean-Charles ne pourrait plus travailler
+   * les leads des Airelles — mais l'écran le dit, et la base en garde la trace
+   * (`privacy_records`, finalité `transmission_partenaire`, choix
+   * `non_demande`).
+   */
+  consentementTransmission: boolean;
 }
 
 export async function getBuyerProfileDetail(
@@ -819,6 +902,9 @@ export async function getBuyerProfileDetail(
     { data: criteriaRow },
     { data: interestRows },
     { data: assignmentRows },
+    { data: transmissionRows },
+    { data: partenaireRows },
+    { data: consentementRows },
     { data: taskRows },
     { data: activityRows },
     { data: auditRows, error: auditError },
@@ -836,6 +922,30 @@ export async function getBuyerProfileDetail(
       .eq("buyer_profile_id", buyerProfileId)
       .order("created_at", { ascending: false }),
     supabase.from("buyer_assignments").select("*").is("released_at", null).eq("buyer_profile_id", buyerProfileId),
+    /* Les transmissions de ce dossier, annulées comprises. */
+    supabase
+      .from("buyer_transmissions")
+      .select("*")
+      .eq("buyer_profile_id", buyerProfileId)
+      .order("transmis_le", { ascending: false }),
+    /* Les partenaires : des Organisations, pas une table « partenaires » — ce
+       serait un deuxième objet pour la même chose. Les SUSPENDUES sont lues
+       aussi, pour pouvoir nommer les transmissions passées ; elles ne sont pas
+       proposables, et la base refuserait l'appel (déclencheur
+       `buyer_transmissions_partenaire_valide`). */
+    supabase
+      .from("organizations")
+      .select("id, name, status")
+      .eq("kind", "agence_partenaire")
+      .order("name", { ascending: true }),
+    /* Le consentement de transmission, s'il a été demandé un jour. */
+    supabase
+      .from("privacy_records")
+      .select("choice")
+      .eq("buyer_profile_id", buyerProfileId)
+      .eq("purpose", "transmission_partenaire")
+      .eq("choice", "accorde")
+      .limit(1),
     supabase
       .from("tasks")
       .select("*")
@@ -951,6 +1061,11 @@ export async function getBuyerProfileDetail(
     offerPropertyLabel: profile.offer_property_id
       ? propertyLabelOf(propertyById.get(profile.offer_property_id))
       : null,
+    transmissions: (transmissionRows ?? []) as BuyerTransmissionRow[],
+    partenaires: (
+      (partenaireRows ?? []) as { id: string; name: string; status: string }[]
+    ).map((o) => ({ id: o.id, name: o.name, actif: o.status === "actif" })),
+    consentementTransmission: (consentementRows ?? []).length > 0,
   };
 }
 

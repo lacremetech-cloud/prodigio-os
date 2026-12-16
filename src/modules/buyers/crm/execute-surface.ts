@@ -89,6 +89,29 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
     ["crm_buyer_set_budget(uuid, text, text)", "Fiche acquéreur — correction du budget"],
     ["crm_buyer_archive(uuid, text)", "Fiche acquéreur — archivage (administrateur)"],
     ["crm_buyer_desarchive(uuid)", "Fiche acquéreur — rétablissement (administrateur)"],
+    /* CONFIER UN ACQUÉREUR À UNE AGENCE PARTENAIRE, et suivre ce qu'il en
+       advient. Porte ordinaire du traitement (`crm_buyer_can_operate`),
+       commerciaux compris : c'est celui qui a la personne au téléphone qui
+       décide de la confier. */
+    [
+      "crm_buyer_transmettre(uuid, uuid, text, uuid, date)",
+      "Fiche acquéreur — transmission à un partenaire",
+    ],
+    [
+      "crm_buyer_transmission_retour(uuid, text, text, date)",
+      "Fiche acquéreur — retour du partenaire",
+    ],
+    [
+      "crm_buyer_transmission_annuler(uuid, text)",
+      "Fiche acquéreur — annulation d'une transmission",
+    ],
+    /* Activer ou suspendre une agence partenaire. Administrateur SEUL : la
+       porte est DANS la fonction (`crm_require_role('administrateur')`), le
+       GRANT dit seulement qu'un utilisateur connecté peut y frapper. */
+    [
+      "crm_partenaire_statut(uuid, text)",
+      "Écran Partenaires — activer ou suspendre (administrateur)",
+    ],
   ] as const).map(
     ([signature, callers]): ExecuteSurfaceEntry => ({
       signature,

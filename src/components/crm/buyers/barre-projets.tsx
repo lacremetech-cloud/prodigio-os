@@ -28,6 +28,7 @@ export function BarreProjets({
   signal,
   budget,
   qualification,
+  responsable,
   comptes,
   base,
 }: {
@@ -36,17 +37,22 @@ export function BarreProjets({
   vue: VueAcquereurs;
   signal?: string;
   /**
-   * Les DEUX autres axes, portés par chaque lien de cette barre.
+   * Les TROIS autres axes, portés par chaque lien de cette barre.
    *
    * Sans eux, choisir « Villa Verdun » effaçait la tranche de budget qu'on
    * venait de poser — et aurait effacé le niveau de qualification de la même
    * façon. L'état vit dans l'adresse : un axe absent de l'adresse est un axe
-   * perdu au premier clic. On garde donc les trois ensemble, y compris en
+   * perdu au premier clic. On garde donc les quatre ensemble, y compris en
    * passant de la liste au pipeline, ce qui est précisément ce que cette barre
    * promet.
+   *
+   * `responsable` est le dernier arrivé, et il manquait pour la même raison :
+   * on filtrait « À moi », on choisissait un projet, et on récupérait les
+   * dossiers de toute l'équipe.
    */
   budget?: string;
   qualification?: string;
+  responsable?: string;
   /** Dossiers ACTIFS par projet. Un dossier clos ne demande plus rien. */
   comptes: Map<string, number>;
   /** Route de la vue liste (le pipeline a la sienne). */
@@ -75,7 +81,7 @@ export function BarreProjets({
       {choixDeProjet ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Projet">
           <Link
-            href={`${route(vue)}${ecrireNavigation({ projets: [], vue, signal, budget, qualification })}`}
+            href={`${route(vue)}${ecrireNavigation({ projets: [], vue, signal, budget, qualification, responsable })}`}
             /* Pas de préchargement : chaque variante de cette barre est un rendu
              serveur COMPLET de la liste. Les précharger toutes coûtait, mesuré,
              quinze allers-retours par changement de projet — pour un lien sur
@@ -99,6 +105,7 @@ export function BarreProjets({
                   signal,
                   budget,
                   qualification,
+                  responsable,
                 })}`}
                 prefetch={false}
                 aria-current={actif ? "true" : undefined}
@@ -132,6 +139,7 @@ export function BarreProjets({
               signal,
               budget,
               qualification,
+              responsable,
             })}`}
             prefetch={false}
             aria-current={vue === v ? "true" : undefined}
