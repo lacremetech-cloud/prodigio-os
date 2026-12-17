@@ -148,10 +148,10 @@ describe("surface EXECUTE — classification", () => {
     expect(PUBLIC_ENTRY_POINTS).toEqual([...PORTES_PUBLIQUES, ...ANON_A_REVOQUER]);
   });
 
-  it("la dette `anon` est faite pour rétrécir, jamais pour grandir", () => {
-    // Ce chiffre ne doit que BAISSER. Le voir monter veut dire qu'une fonction
-    // a gagné `anon` et qu'on s'en est accommodé au lieu de le refermer.
-    expect(ANON_A_REVOQUER.length).toBeLessThanOrEqual(5);
+  it("la dette `anon` est soldée, et le reste", () => {
+    // Elle valait cinq noms le 17/12/2026 au matin. Elle est vide depuis le
+    // soir. Ce test refuse qu'elle se rouvre sans que quelqu'un l'écrive ici.
+    expect(ANON_A_REVOQUER).toEqual([]);
     for (const fn of ANON_A_REVOQUER) {
       expect(PORTES_PUBLIQUES, `${fn} ne peut pas être à la fois une porte et une dette`).not.toContain(fn);
     }
@@ -262,10 +262,17 @@ describe("migration de durcissement", () => {
     }
   });
 
-  it("révoque les trois helpers internes, et pas crm_buyer_profile_access", () => {
+  it("révoque les trois helpers de son époque, et pas crm_buyer_profile_access", () => {
+    // Les trois helpers internes qui existaient quand elle a été écrite. Trois
+    // autres (`crm_buyer_interest_rank`, `buyer_choice_bounds`,
+    // `crm_buyer_sync_profile_stage`) sont nés plus tard et ont été refermés le
+    // 17/12/2026 : c'est le test général « chaque helper interne est
+    // explicitement révoqué pour authenticated », plus haut, qui les couvre,
+    // parce qu'il relit TOUTES les migrations au lieu d'une seule.
     const sql = (hardening?.sql ?? "").toLowerCase();
-    for (const fn of INTERNAL_HELPERS) {
-      expect(sql.includes(`revoke all on function public.${fn}(`)).toBe(true);
+    for (const fn of ["buyer_attach_interest", "buyer_band_bounds", "crm_buyer_can_operate"]) {
+      expect(sql.includes(`revoke all on function public.${fn}(`), `${fn}`).toBe(true);
+      expect(INTERNAL_HELPERS, `${fn} doit rester classé helper interne`).toContain(fn);
     }
     expect(sql.includes("revoke all on function public.crm_buyer_profile_access(")).toBe(false);
   });

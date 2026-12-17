@@ -445,8 +445,19 @@ Décision du 12/11/2026. Détail : [33-PILOTAGE-PUB.md](33-PILOTAGE-PUB.md).
   un test relit chaque `create function` des migrations et refuse qu'une
   fonction du module manque. Il a été ajouté après avoir constaté que
   l'inventaire s'était arrêté aux dix-sept fonctions d'origine pendant que le
-  module en gagnait trente-six. Deux écritures (`crm_buyer_create_task` à six
-  paramètres, `crm_buyer_update_task`) restent exécutables par `anon` par
-  héritage d'un changement de signature : la dette est inscrite dans
-  `ANON_A_REVOQUER`, une liste faite pour rétrécir, et dans
-  [05-OPEN-QUESTIONS.md](05-OPEN-QUESTIONS.md).
+  module en gagnait trente-six.
+
+- **Huit fonctions ouvertes à `anon` ont été refermées le 17/12/2026**
+  (migrations `20261217140022` et `20261217140103`), dont deux écritures
+  (`crm_buyer_create_task` à six paramètres, `crm_buyer_update_task`). Cause
+  unique : un changement de signature crée une fonction neuve, qui repart des
+  privilèges par défaut de Supabase. **La première migration, qui ne révoquait
+  que `anon`, a laissé quatre fonctions ouvertes** : leur droit venait de
+  `PUBLIC` (`=X/postgres` dans l'ACL), et révoquer `anon` ne retire pas ce qui
+  est donné à `PUBLIC`. Règle qui en découle : **une révocation se vérifie dans
+  `pg_proc.proacl`, jamais sur le texte de la migration.** Restent ouvertes à
+  l'anonyme les quatre portes du funnel (`submit_buyer_interest`,
+  `buyer_form_context`, `buyer_form_budget`, `buyer_form_brochure`) et
+  `buyer_rouvrir_si_archive`, fonction de déclencheur dont tout appel direct est
+  refusé par PostgreSQL. `ANON_A_REVOQUER` est désormais **vide**, et un test
+  refuse qu'elle se rouvre sans justification écrite.

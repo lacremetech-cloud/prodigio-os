@@ -930,17 +930,37 @@ d'exhaustivité relit chaque `create function` des migrations : une fonction
 nouvelle ne peut plus échapper à l'inventaire, donc plus être livrée sans que
 quelqu'un ait écrit noir sur blanc qui a le droit de l'appeler.
 
-Ce que l'inventaire a mis au jour, et qui **reste à refermer** (voir
-`docs/05-OPEN-QUESTIONS.md`) : deux écritures, `crm_buyer_create_task` (la
-surcharge à six paramètres) et `crm_buyer_update_task`, sont exécutables par
-`anon`. Même cause pour les deux : `create or replace function` conserve les
-droits quand la signature ne bouge pas, mais une signature différente crée une
-fonction **neuve**, qui repart des privilèges par défaut de Supabase, c'est à
-dire `EXECUTE` pour `public`. La surcharge d'origine, à cinq paramètres, est
-restée fermée : la révocation avait été écrite une fois, puis oubliée en
-ajoutant le bien. La porte interne tient (`auth.uid()` est nul pour un
-anonyme : les deux fonctions refusent), mais une porte de secours n'est pas une
-porte.
+Ce que l'inventaire a mis au jour, et qui **a été refermé le même jour**
+(migrations `20261217140022` puis `20261217140103`) : **huit fonctions étaient
+exécutables par `anon`**, dont deux écritures, `crm_buyer_create_task` (la
+surcharge à six paramètres) et `crm_buyer_update_task`. Même cause pour toutes :
+`create or replace function` conserve les droits quand la signature ne bouge
+pas, mais une signature différente crée une fonction **neuve**, qui repart des
+privilèges par défaut de Supabase, c'est à dire `EXECUTE` pour `public`. La
+surcharge d'origine de `crm_buyer_create_task`, à cinq paramètres, était restée
+fermée : la révocation avait été écrite une fois, puis oubliée en ajoutant le
+bien. La porte interne tenait (`auth.uid()` est nul pour un anonyme : les deux
+fonctions refusent), mais une porte de secours n'est pas une porte.
+
+Trois vocabulaires constants (`crm_criteres_champs`, `crm_horizon_tranches`,
+`crm_reveil_echeance`) et trois helpers internes (`crm_buyer_interest_rank`,
+`buyer_choice_bounds`, `crm_buyer_sync_profile_stage`) étaient dans le même cas.
+
+**Et la première migration n'a pas suffi.** Elle écrivait `revoke all … from
+anon` ; relecture des droits juste après : quatre fonctions sur huit restaient
+ouvertes. La raison tient dans une ligne d'ACL, `=X/postgres` : le droit n'était
+pas accordé **à** `anon`, il était accordé **à `PUBLIC`**, donc à tout le monde,
+`anon` compris. Révoquer `anon` ne retire pas ce qui a été donné à `PUBLIC`.
+C'est exactement le piège que ce dépôt documente depuis le premier jour (« une
+révocation limitée à `anon` ne suffit pas ») et dans lequel on vient de tomber :
+la deuxième migration révoque `public`. **Ne jamais vérifier une révocation sur
+le texte de la migration seul : la relire dans `pg_proc.proacl`.**
+
+Après les deux migrations, les seules fonctions du module encore ouvertes à
+l'anonyme sont les **quatre portes du funnel** (`submit_buyer_interest`,
+`buyer_form_context`, `buyer_form_budget`, `buyer_form_brochure`) et
+`buyer_rouvrir_si_archive`, une fonction de déclencheur dont PostgreSQL refuse
+tout appel direct.
 
 ### Vérifications
 
@@ -960,3 +980,12 @@ porte.
 - Aucune note d'appel n'est journalisée, nulle part : elle porte un nom, un
   budget et parfois une situation familiale. On consigne la cause d'une erreur,
   jamais la matière.
+- Après la fermeture des portes : **plus aucune fonction du module n'est
+  exécutable par `anon`** hors les quatre portes du funnel et la fonction de
+  déclencheur (relevé dans `pg_proc`, pas dans le texte des migrations).
+  Vérifié ensuite **en conditions réelles**, en rôle `anon` : le funnel public
+  rend toujours ses tranches de budget (`buyer_form_budget`, qui appelle
+  `buyer_choice_bounds` désormais révoquée) et sa configuration de page
+  (`buyer_form_context`), tandis que `crm_criteres_champs()` est refusée. À
+  l'intérieur d'une fonction `security definer`, les privilèges vérifiés sont
+  ceux du propriétaire : c'est ce qui rend la fermeture sans effet de bord.

@@ -29,9 +29,7 @@ export type ExecuteCategory =
   /** 6. Fonction de declencheur : PostgreSQL refuse tout appel direct. */
   | "declencheur_table"
   /** 7. Reprise de donnees, lancee a la main par le service, jamais par l'interface. */
-  | "reprise_service_role"
-  /** 8. Helper interne qui a garde EXECUTE par heritage — revocation en attente. */
-  | "helper_interne_ouvert";
+  | "reprise_service_role";
 
 export interface ExecuteSurfaceEntry {
   /** Signature d'identité exacte, telle que renvoyée par `pg_proc`. */
@@ -217,29 +215,30 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
     }),
   ),
 
-  // --- 2 bis. Écritures restées ouvertes à `anon` (dette) --------------------
-  /* Deux ÉCRITURES du CRM sont exécutables par un visiteur anonyme. Ce n'est
-     pas un choix : `create or replace function` garde les droits quand la
-     signature ne bouge pas, mais une signature différente crée une fonction
-     NEUVE, qui repart des privilèges par défaut de Supabase — EXECUTE pour
-     `public`, donc pour `anon`. Les deux ont gagné un paramètre en cours de
-     route ; la surcharge d'origine de `crm_buyer_create_task`, à cinq
-     paramètres, est restée fermée, ce qui montre que la révocation avait bien
-     été écrite une fois, puis oubliée en ajoutant le bien.
+  // --- 2 bis. Les deux écritures qui avaient fui vers `anon` -----------------
+  /* Elles ont été exécutables par un visiteur anonyme, et ce n'était pas un
+     choix : `create or replace function` garde les droits quand la signature ne
+     bouge pas, mais une signature différente crée une fonction NEUVE, qui
+     repart des privilèges par défaut de Supabase — EXECUTE pour `public`, donc
+     pour `anon`. Les deux ont gagné un paramètre en cours de route ; la
+     surcharge d'origine de `crm_buyer_create_task`, à cinq paramètres, était
+     restée fermée, ce qui montre que la révocation avait bien été écrite une
+     fois, puis oubliée en ajoutant le bien.
 
-     La porte interne tient (`auth.uid()` est nul pour un anonyme : les deux
-     fonctions refusent), mais une porte de secours n'est pas une porte. La
-     révocation est écrite et attend d'être appliquée — docs/05-OPEN-QUESTIONS. */
+     Refermées le 17/12/2026 (migrations `20261217140022` et `20261217140103`).
+     Elles restent ici, dans leur propre section, pour que la prochaine personne
+     qui ajoute un paramètre à une fonction du module lise d'abord ce qui est
+     arrivé la dernière fois. */
   {
     signature: "crm_buyer_create_task(uuid, text, text, timestamp with time zone, uuid, uuid)",
     category: "action_crm_authentifiee",
-    grants: ["anon", "authenticated"],
+    grants: ["authenticated"],
     callers: "Fiche acquéreur et écran Tâches — poser une tâche rattachée à un bien.",
   },
   {
     signature: "crm_buyer_update_task(uuid, text, timestamp with time zone, uuid, boolean)",
     category: "action_crm_authentifiee",
-    grants: ["anon", "authenticated"],
+    grants: ["authenticated"],
     callers: "Fiche acquéreur — correction d'une tâche ouverte.",
   },
 
@@ -295,16 +294,19 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
       ["authenticated"],
       "Contrainte buyer_criteria_sources_deduit_non_valide ; crm_buyer_criteres_enregistrer.",
     ],
-    /* Les trois suivantes ont gardé `anon` : voir ANON_A_REVOQUER plus bas. */
+    /* Les trois suivantes ont gardé `anon` jusqu'au 17/12/2026, par le même
+       accident de signature. Fermées depuis : un vocabulaire ne contient aucune
+       donnée, mais un inventaire qui tolère trois exceptions n'apprend plus
+       rien à celui qui le relit. */
     [
       "crm_criteres_champs()",
-      ["anon", "authenticated"],
+      ["authenticated"],
       "Contrainte buyer_criteria_sources_champ_check ; crm_buyer_criteres_enregistrer.",
     ],
-    ["crm_horizon_tranches()", ["anon", "authenticated"], "Fiche de recherche — tranches d'horizon."],
+    ["crm_horizon_tranches()", ["authenticated"], "Fiche de recherche — tranches d'horizon."],
     [
       "crm_reveil_echeance(text, date, date)",
-      ["anon", "authenticated"],
+      ["authenticated"],
       "Écran À réveiller — échéance calculée depuis l'horizon.",
     ],
   ] as const).map(
@@ -363,29 +365,31 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
     callers: "Reprise manuelle (service_role) — déduit « ce qui bloque » des motifs écrits en clair.",
   },
 
-  // --- 8. Helpers internes restés ouverts (dette) ----------------------------
-  /* Ce sont de vrais helpers internes : seules des fonctions `security definer`
-     les appellent (vérifié — aucune vue, contrainte, politique, valeur par
-     défaut ni index ne les nomme). Ils ont gardé `authenticated` parce qu'un
-     changement de signature recrée la fonction et lui rend les privilèges par
-     défaut de Supabase. La révocation est écrite et attend d'être appliquée :
-     voir docs/05-OPEN-QUESTIONS.md. */
+  // --- 8. Helpers internes fermés le 17/12/2026 ------------------------------
+  /* Trois helpers internes de plus. Ils avaient gardé `authenticated` par le
+     même accident de signature ; vérifié avant de refermer qu'aucune vue,
+     contrainte, politique, valeur par défaut ni index ne les nomme, et que
+     toutes leurs appelantes sont `security definer`. Vérifié après : le funnel
+     public appelle toujours `buyer_form_budget`, qui appelle
+     `buyer_choice_bounds`, et rend bien ses tranches — à l'intérieur d'une
+     fonction `security definer`, les privilèges vérifiés sont ceux du
+     PROPRIÉTAIRE, pas ceux de l'appelant. */
   {
     signature: "crm_buyer_interest_rank(text)",
-    category: "helper_interne_ouvert",
-    grants: ["authenticated"],
+    category: "helper_interne",
+    grants: [],
     callers: "crm_buyer_set_interest_stage, crm_buyer_sync_profile_stage (SECURITY DEFINER).",
   },
   {
     signature: "buyer_choice_bounds(text)",
-    category: "helper_interne_ouvert",
-    grants: ["authenticated"],
+    category: "helper_interne",
+    grants: [],
     callers: "buyer_form_budget et submit_buyer_interest (SECURITY DEFINER).",
   },
   {
     signature: "crm_buyer_sync_profile_stage(uuid)",
-    category: "helper_interne_ouvert",
-    grants: ["authenticated"],
+    category: "helper_interne",
+    grants: [],
     callers: "crm_buyer_set_interest_stage, crm_buyer_record_treatment, crm_buyer_enregistrer (SECURITY DEFINER).",
   },
 ] as const;
@@ -427,15 +431,13 @@ export const PORTES_PUBLIQUES: readonly string[] = [
 ];
 
 /**
- * Ce qui a gagné `anon` par accident, et qu'une migration de révocation attend
- * de fermer (voir docs/05-OPEN-QUESTIONS.md). Cette liste est faite pour
- * RÉTRÉCIR : quand la révocation est appliquée, le nom sort d'ici, et le test
- * de cohérence avec les migrations le confirme.
+ * Ce qui aurait gagné `anon` par accident et resterait à fermer. **Vide depuis
+ * le 17/12/2026** : les huit fonctions trouvées ouvertes ce jour-là ont été
+ * refermées (migrations `20261217140022` et `20261217140103`).
+ *
+ * La liste reste là, et vide, pour une raison : elle n'est pas un oubli à
+ * remplir mais une dette à solder. Y ajouter un nom oblige à écrire pourquoi
+ * on s'en accommode, et un test refuse qu'elle dépasse ce qui a déjà été
+ * constaté une fois.
  */
-export const ANON_A_REVOQUER: readonly string[] = [
-  "crm_buyer_create_task",
-  "crm_buyer_update_task",
-  "crm_criteres_champs",
-  "crm_horizon_tranches",
-  "crm_reveil_echeance",
-];
+export const ANON_A_REVOQUER: readonly string[] = [];
