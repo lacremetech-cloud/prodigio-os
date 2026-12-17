@@ -105,12 +105,22 @@ describe("les vocabulaires, écrits une seule fois", () => {
     expect(enBase).toEqual([...CHAMPS_FICHE]);
   });
 
-  it("chaque groupe de champs est accepté par la table de provenance", () => {
+  /*
+    La contrainte de provenance gardait une COPIE de la liste des champs. Le
+    jour où « frein » est entré dans `crm_criteres_champs()`, l'écriture du
+    champ a été ouverte mais sa provenance serait restée refusée : la copie
+    n'avait pas suivi. Elle a donc été supprimée — la contrainte lit la
+    fonction. Ce test garde la délégation, et interdit qu'une liste en dur
+    revienne s'y installer.
+  */
+  it("la table de provenance LIT la liste des champs au lieu d’en garder une copie", () => {
     const contrainte = contrainteSql("buyer_criteria_sources_champ_check");
     expect(contrainte, "contrainte des champs introuvable").not.toBe("");
-    for (const champ of CHAMPS_FICHE) {
-      expect(contrainte, `« ${champ} » manque`).toContain(`'${champ}'`);
-    }
+    expect(contrainte).toContain("crm_criteres_champs()");
+    expect(
+      contrainte,
+      "une liste de champs en dur est réapparue dans la contrainte",
+    ).not.toMatch(/'[a-z_]+'/);
   });
 
   it("les origines, les usages, le neuf, les sources de budget, les canaux et les familles sont contraints en base", () => {

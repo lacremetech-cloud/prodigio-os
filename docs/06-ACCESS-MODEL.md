@@ -411,3 +411,16 @@ Décision du 12/11/2026. Détail : [33-PILOTAGE-PUB.md](33-PILOTAGE-PUB.md).
   (`scripts/pilotage-crm-controles.sql`) suit la même règle : lecture seule,
   comptes seulement.
 
+- **La carte de la demande (acquéreurs, étape 3)** : `crm_carte_demande` est
+  **`SECURITY INVOKER`**, et c'est le cœur de sa sûreté. Un `definer` aurait
+  exigé de réimplémenter le périmètre de visibilité dans la fonction, et c'est
+  la faute par laquelle les rapports fuient. Les quatre tables qu'elle lit
+  (`buyer_profiles`, `buyer_interests`, `buyer_search_criteria`, `properties`)
+  portent déjà une politique de lecture fondée sur
+  `crm_visible_buyer_profile_ids()` / `crm_visible_property_ids()` : l'appelant
+  ne compte que ce qu'il voit, sans une règle de plus à oublier. Mesuré en
+  production : un commercial compte 891 dossiers là où le rôle de service en
+  compte 1 723. Elle ne rend **que des comptes**, ne touche à aucune colonne de
+  contact (vérifié par test) et n'écrit rien. `EXECUTE` refusé à `public` et
+  `anon`. `crm_freins()` et `crm_frein_depuis_motif()` suivent la même règle ;
+  `crm_reprise_freins(boolean)`, qui écrit, est réservée au `service_role`.

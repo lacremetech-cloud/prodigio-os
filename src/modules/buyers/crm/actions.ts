@@ -5,8 +5,9 @@ import { messageUtilisateur as humanize } from "./erreurs";
 import { after } from "next/server";
 import { z } from "zod";
 import {
-  ETAPES_ACCEPTEES_EN_ECRITURE,
   etape as definitionEtape,
+  ETAPES_ACCEPTEES_EN_ECRITURE,
+  FREINS_VALEURS,
 } from "./vocabulaire";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/types";
@@ -1374,6 +1375,9 @@ const patchSchema = z
     creneaux: texte(LONGUEURS_MAX.creneaux),
     decisionMode: z.enum(DECISION_MODES).nullable(),
     notes: texte(LONGUEURS_MAX.notes),
+    /* Le frein se saisit pendant l'appel, au même titre qu'un budget ou une
+       zone : liste fermée, et `null` pour le retirer quand on s'est trompé. */
+    frein: z.enum(FREINS_VALEURS).nullable(),
   })
   .partial();
 

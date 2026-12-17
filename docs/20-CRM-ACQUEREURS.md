@@ -720,3 +720,124 @@ exactement ce qu'il fallait préserver.
 **Faire suivre les coordonnées à l'affectation** (`buyer_assignments`) ne disait
 rien des 400 dossiers des Airelles : un seul lui est affecté, il les voit par le
 bien.
+
+## 15. Ce qui bloque, et la carte de la demande (17/12/2026)
+
+Migrations `20261217122739_ce_qui_bloque_en_un_mot_qui_se_compte`,
+`20261217122847_le_frein_entre_dans_la_fiche_de_recherche`,
+`20261217123009_la_provenance_lit_la_liste_des_champs`,
+`20261217123100_reprise_des_motifs_deja_ecrits_en_clair`,
+`20261217123328_la_carte_de_la_demande`,
+`20261217124718_ecarter_un_dossier_laisse_un_mot_qui_se_compte`.
+
+### Le défaut corrigé
+
+Le CRM savait tout dire d'un dossier et **rien de l'ensemble**. On lisait que
+M. Untel cherche trois chambres à Cassis ; on ne pouvait pas savoir que quarante
+personnes le cherchent aussi, ni que douze d'entre elles bloquent sur le prix du
+bien qu'on leur propose. C'est pourtant cette seconde question qui décide d'une
+baisse de prix, d'un rappel de vivier ou d'un argumentaire.
+
+La cause tenait en une colonne : le motif d'un dossier écarté
+(`buyer_profiles.qualification_reason`) est du **texte libre**. Relevé sur les
+496 dossiers écartés : « Trop cher » (1), « Trop cher, voulait seulement le
+prix » (1), « Trouve le bien trop cher » (1), « Pas le budget » (1), « Pas de
+budget » (1), « Budget incompatible » (2) — **sept dossiers, une raison, six
+formulations**. Aucune addition possible.
+
+### Ce qui a été ajouté
+
+- **`buyer_search_criteria.frein`** : un mot parmi dix, contraint par
+  `check (frein is null or frein = any (public.crm_freins()))`. La contrainte
+  **lit la fonction** plutôt que d'en recopier la liste.
+- **`crm_freins()`** : budget, pas_de_projet, ailleurs, bien_inadapte,
+  deja_achete, calendrier, financement, vente_prealable, injoignable, autre.
+- **`crm_carte_demande(uuid, date, date)`** : seize rubriques en table longue
+  (`rubrique, cle, n, sur`), filtrable par bien et par période.
+- **L'écran** `/crm/acquereurs/carte-demande`, atteignable depuis la boîte de
+  réception et, **déjà filtré sur le bien**, depuis la fiche d'un bien
+  (« Ce qu'ils demandent »).
+
+Le frein vit dans la fiche de recherche, **pas à côté de la qualification** : un
+frein n'attend pas qu'on écarte le dossier. « Doit vendre avant » est une
+information de travail, pas un échec. Il ne remplace pas la note d'appel, il la
+double d'un mot qu'une machine peut additionner.
+
+### Fonctions
+
+| Fonction | Rôle | Porte |
+|---|---|---|
+| `crm_freins()` | le vocabulaire constant, lu par la contrainte | aucune (comme `crm_etapes_acquereur`) |
+| `crm_frein_depuis_motif(text)` | traduire un motif écrit en clair, sans deviner | aucune (fonction pure) |
+| `crm_carte_demande(uuid, date, date)` | les seize rubriques comptées | **aucune : `security invoker`** |
+| `crm_reprise_freins(boolean)` | reprendre les motifs déjà écrits | `service_role` seul |
+
+`crm_buyer_criteres_enregistrer` accepte la clé `frein` (douzième champ de
+`crm_criteres_champs()`), **sans changement de signature**.
+
+### La signature de `crm_buyer_enregistrer` n'a pas bougé, et c'est délibéré
+
+Le panneau de traitement n'a **pas** gagné de champ. Lui ajouter un second menu
+à côté du motif, pour dire deux fois la même chose, aurait ralenti le geste le
+plus fréquent du CRM. Le motif « Budget incompatible » **est** déjà un frein :
+`crm_buyer_enregistrer` le lit et écrit `budget` tout seul. Trois précautions :
+
+1. seuls les motifs certains se traduisent — des quatre motifs du produit,
+   « Budget incompatible » donne `budget` et « Autre » donne `autre` ; « Projet
+   incompatible » et « Pas intéressé » ne se traduisent **pas** ;
+2. un frein déjà posé n'est **jamais** remplacé (`and frein is null`) ;
+3. la fiche est créée vide si elle manque, comme le fait
+   `crm_buyer_criteres_enregistrer`.
+
+La fonction porte déjà deux surcharges (douze et treize paramètres). Une
+troisième aurait rendu la résolution PostgREST fragile pour un gain nul.
+
+### Le défaut trouvé avant livraison
+
+`buyer_criteria_sources_champ_check` gardait une **copie en dur** des onze
+groupes de champs : elle aurait refusé `'frein'` au premier enregistrement, et
+la fiche aurait échoué en production. Trouvé en relisant les contraintes de la
+table **avant** d'écrire la reprise. Le correctif (`20261217123009`) ne se
+contente pas d'ajouter la valeur : il **supprime la copie**, la contrainte lit
+désormais `crm_criteres_champs()`. Le test qui vérifiait la copie a été réécrit
+pour interdire son retour.
+
+### Pourquoi la carte est `security invoker`
+
+Un `definer` aurait exigé de **réimplémenter le périmètre de visibilité** dans
+la fonction, et c'est la faute par laquelle les rapports fuient. Les quatre
+tables lues (`buyer_profiles`, `buyer_interests`, `buyer_search_criteria`,
+`properties`) portent déjà une politique de lecture fondée sur
+`crm_visible_buyer_profile_ids()` / `crm_visible_property_ids()` : un `invoker`
+hérite du bon périmètre sans une ligne de code. Mesuré en production : en
+simulant Jean-Charles, la carte compte **891 dossiers** ; en `service_role`,
+**1 723**. Le rapport ne lit aucune colonne de contact (vérifié par test).
+
+### Ce que l'écran dit de lui-même
+
+Chaque rubrique affiche **son taux de remplissage**. « 441 dossiers entre
+500 k€ et 1 M€ » ne veut rien dire si l'on ignore que 276 autres n'ont déclaré
+aucun budget. La fiche de recherche est neuve : sur 1 721 lignes, 0 chambres,
+0 surface, 0 critère, 1 budget affiné, 2 horizons. **L'écran le dit au lieu de
+l'habiller**, et les rubriques vides restent affichées avec « Personne n'a
+encore répondu ».
+
+Les parts se lisent **sur le périmètre entier**, jamais sur les seuls dossiers
+renseignés : une zone citée par 3 dossiers sur 400 reste une zone citée par
+3 dossiers, pas « 100 % des réponses ».
+
+### Vérifications
+
+- Reprise : essai à blanc **475 à écrire / 21 sans correspondance**, puis
+  application de 475, puis **second essai à blanc à 0** — rejouable. 475 traces
+  dans `audit_events`, **aucune ligne de provenance** (la trace vit dans
+  l'audit, pas dans `buyer_criteria_sources`).
+- Les 21 non repris le sont volontairement : « Pas intéressé » (10), « Projet
+  incompatible » (7) et quatre formulations uniques. Deviner y serait inventer
+  une statistique.
+- Droits relus après application : `anon` révoqué sur `crm_freins`,
+  `crm_frein_depuis_motif` et `crm_carte_demande` ; `crm_reprise_freins`
+  réservée au `service_role` ; `crm_buyer_criteres_enregistrer` garde
+  `authenticated` et **une seule surcharge**.
+- Répartition des freins en base après reprise : `pas_de_projet` 415,
+  `autre` 47, `budget` 7, `injoignable` 4, `ailleurs` 1, `deja_achete` 1.

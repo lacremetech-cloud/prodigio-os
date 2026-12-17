@@ -128,6 +128,17 @@ export default async function BuyersInboxPage({
           >
             Partenaires
           </Link>
+          {/* LA CARTE DE LA DEMANDE, pour tout le monde : chacun n'y compte
+              que ses propres dossiers, la fonction est `security invoker`. Ici
+              plutôt que dans le menu permanent parce qu'on l'ouvre en se posant
+              une question sur la liste qu'on a sous les yeux — « sur ce bien,
+              qu'est-ce qui bloque ? » — et non en commençant sa journée. */}
+          <Link prefetch={false}
+            href="/crm/acquereurs/carte-demande"
+            className="crm-btn crm-btn--sm crm-btn--ghost"
+          >
+            La carte de la demande
+          </Link>
           {canArchiveBuyer(session.roles) ? (
             <Link prefetch={false}
               href="/crm/acquereurs/archives"

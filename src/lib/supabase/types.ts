@@ -1072,6 +1072,12 @@ export type BuyerSearchCriteriaRow = {
   langue: string | null;
   canal_prefere: string | null;
   creneaux: string | null;
+  /**
+   * Ce qui bloque, en une valeur de `crm_freins()`. Ne remplace pas
+   * `buyer_profiles.qualification_reason`, qui garde le détail en clair :
+   * le frein rend la famille comptable, le texte dit quoi.
+   */
+  frein: string | null;
 };
 
 /**
@@ -1930,6 +1936,44 @@ export interface Database {
       crm_tag_recherche_ajouter: {
         Args: { p_label: string; p_famille?: string };
         Returns: Json;
+      };
+      /** Les dix freins connus, dans l'ordre du menu. Miroir de `FREINS`. */
+      crm_freins: {
+        Args: Record<string, never>;
+        Returns: string[];
+      };
+      /**
+       * Le frein déduit d'un motif écrit en toutes lettres, ou `null`.
+       *
+       * Ne reconnaît que des formulations EXACTES et sans ambiguïté : « Projet
+       * incompatible » rend `null`, parce qu'incompatible en budget, en taille
+       * ou en secteur sont trois freins différents et qu'aucun ne se devine.
+       */
+      crm_frein_depuis_motif: {
+        Args: { p_motif: string | null };
+        Returns: string | null;
+      };
+      /**
+       * La demande, comptée par rubrique.
+       *
+       * `security invoker` : chacun ne compte que les dossiers que la RLS lui
+       * accorde. `sur` est le nombre de dossiers du périmètre, à afficher avec
+       * `n` pour que le taux de remplissage reste visible — la plupart des
+       * champs de la fiche de recherche sont encore vides, et un rapport qui
+       * tait cela se cite comme une vérité.
+       */
+      crm_carte_demande: {
+        Args: {
+          p_property_id?: string | null;
+          p_depuis?: string | null;
+          p_jusqua?: string | null;
+        };
+        Returns: {
+          rubrique: string;
+          cle: string | null;
+          n: number;
+          sur: number;
+        }[];
       };
       /**
        * Poser la tâche de relance à l'échéance de réveil du dossier.

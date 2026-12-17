@@ -192,9 +192,23 @@ export default async function PropertyCockpitPage({
             title="Dossiers acquéreurs"
             subtitle="Les acquéreurs intéressés par ce bien. Ouvrez un dossier pour le suivi complet."
             action={
-              <Link prefetch={false} href="/crm/acquereurs" className="crm-btn crm-btn--sm crm-btn--ghost">
-                Tous les acquéreurs
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                {/* LA CARTE, DÉJÀ FILTRÉE SUR CE BIEN. C'est ici qu'on se pose
+                    la question — « pourquoi ça ne part pas ? » — et la réponse
+                    tient dans les comptes : combien bloquent sur le prix,
+                    combien voulaient une chambre de plus. Y aller en deux clics
+                    depuis la liste nominative, c'est tout l'intérêt. */}
+                <Link
+                  prefetch={false}
+                  href={`/crm/acquereurs/carte-demande?bien=${encodeURIComponent(id)}`}
+                  className="crm-btn crm-btn--sm crm-btn--ghost"
+                >
+                  Ce qu’ils demandent
+                </Link>
+                <Link prefetch={false} href="/crm/acquereurs" className="crm-btn crm-btn--sm crm-btn--ghost">
+                  Tous les acquéreurs
+                </Link>
+              </div>
             }
           >
             <PropertyBuyersPanel rows={propertyBuyers} />

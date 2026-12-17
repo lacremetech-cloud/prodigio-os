@@ -33,6 +33,9 @@ import {
   type LigneProvenance,
   type ProvenanceChamp,
 } from "@/modules/buyers/crm/fiche-recherche";
+/* Le frein vient du vocabulaire partagé : la fiche le saisit, la carte de la
+   demande le compte, et il n’existe qu’une seule liste. */
+import { FREINS } from "@/modules/buyers/crm/vocabulaire";
 import { FieldError, Saved, parseNumber, useAction } from "@/components/crm/property/shared";
 import { formatDate } from "@/modules/crm/format";
 
@@ -313,6 +316,12 @@ export function FicheDeRecherche({
         fiche={fiche}
         provenances={prov}
         criteresDisponibles={criteresDisponibles}
+        modifiable={modifiable}
+      />
+      <BlocFrein
+        buyerProfileId={buyerProfileId}
+        fiche={fiche}
+        provenances={prov}
         modifiable={modifiable}
       />
       <BlocContexte
@@ -776,6 +785,61 @@ function BlocCriteres({
         </>
       ) : null}
       <FieldError error={local ?? error} />
+    </Bloc>
+  );
+}
+
+// --- Ce qui bloque -----------------------------------------------------------
+/**
+ * UN MOT QUI SE COMPTE, À CÔTÉ DU TEXTE QUI RACONTE.
+ *
+ * Le motif d'un dossier écarté était déjà noté, mais en texte libre. Sept
+ * dossiers disaient la même chose de six façons : « Trop cher », « Pas le
+ * budget », « Budget incompatible »… Impossible de répondre à la question qui
+ * compte vraiment : sur ce bien, combien de personnes bloquent sur le prix ?
+ *
+ * Le frein ne remplace pas la note. Il la double d'un mot qu'une machine peut
+ * additionner. Et il vit ICI, dans la fiche de recherche, pas à côté de la
+ * qualification : un frein n'attend pas qu'on écarte le dossier. « Doit vendre
+ * avant » est une information de travail, pas un échec.
+ */
+function BlocFrein({ buyerProfileId, fiche, provenances, modifiable }: BlocProps) {
+  const { pending, error, done, run } = useAction();
+  const [frein, setFrein] = useState(fiche.frein ?? "");
+
+  const submit = () =>
+    run(() =>
+      enregistrerFicheRechercheAction({
+        buyerProfileId,
+        patch: { frein: frein || null },
+      }),
+    );
+
+  return (
+    <Bloc>
+      <EnTeteBloc titre="Ce qui bloque" champs={["frein"]} provenances={provenances} />
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="crm-label">Le frein principal, en un mot</span>
+        <select
+          className="crm-input"
+          value={frein}
+          onChange={(e) => setFrein(e.target.value)}
+          disabled={!modifiable}
+        >
+          <option value="">Rien ne bloque, ou on ne sait pas encore</option>
+          {FREINS.map((f) => (
+            <option key={f.valeur} value={f.valeur}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="text-[11px] text-[var(--crm-text-faint)]">
+        Ce mot se compte : il alimente la carte de la demande, qui dit sur quoi bloquent les
+        acquéreurs d’un bien. Le détail reste dans la note d’appel, lui ne se résume pas.
+      </p>
+      {modifiable ? <BoutonEnregistrer pending={pending} done={done} onClick={submit} /> : null}
+      <FieldError error={error} />
     </Bloc>
   );
 }

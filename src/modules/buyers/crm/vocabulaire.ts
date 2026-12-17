@@ -398,3 +398,88 @@ export function activiteLabel(v: string): string {
 export function appelleUnRappel(v: string | null): boolean {
   return v ? (ACTIVITE_PAR_VALEUR.get(v as Activite)?.rappelle ?? false) : false;
 }
+
+// --- Ce qui bloque ------------------------------------------------------------
+
+/**
+ * LES DIX FREINS, et pourquoi la liste est fermée alors que tout le reste du
+ * CRM préfère laisser écrire.
+ *
+ * Le motif d'un dossier écarté s'écrivait en toutes lettres, et cela se lisait
+ * très bien dossier par dossier. À l'échelle, c'était illisible : sur les sept
+ * premiers dossiers perdus pour une question de prix, on comptait six
+ * formulations — « Trop cher », « Pas le budget », « Pas de budget », « Trouve
+ * le bien trop cher », « Budget incompatible », « Trop cher, voulait seulement
+ * le prix ». Six lignes à un dans un rapport, là où la réponse était « sept ».
+ *
+ * Le frein ne remplace donc pas le texte, il le DOUBLE : le texte garde le
+ * détail (« a choisi un chalet au pied des pistes en Andorre »), le frein rend
+ * la famille comptable. Les deux s'affichent, les deux se saisissent.
+ *
+ * UN FREIN N'EST PAS UN ÉCHEC. « Il lui faut trois chambres, ce bien en a
+ * deux » se pose sur un dossier parfaitement vivant, qu'on rappellera au
+ * prochain bien — c'est même l'information la plus utile du lot, puisqu'elle
+ * dit quoi lui proposer. Le frein vit donc dans la fiche de recherche, à côté
+ * du budget et des zones, et non à côté de la qualification.
+ *
+ * L'ORDRE EST CELUI DU MENU, et il suit la fréquence attendue : ce qu'on entend
+ * le plus souvent se choisit sans faire défiler. Miroir exact de
+ * `public.crm_freins()` — un test le vérifie.
+ */
+export const FREINS_VALEURS = [
+  "budget",
+  "pas_de_projet",
+  "ailleurs",
+  "bien_inadapte",
+  "deja_achete",
+  "calendrier",
+  "financement",
+  "vente_prealable",
+  "injoignable",
+  "autre",
+] as const;
+
+export type Frein = (typeof FREINS_VALEURS)[number];
+
+export const FREIN_LABELS: Record<Frein, string> = {
+  budget: "Budget trop juste",
+  pas_de_projet: "Pas de projet réel",
+  ailleurs: "Cherche ailleurs",
+  bien_inadapte: "Le bien ne correspond pas",
+  deja_achete: "A déjà acheté",
+  calendrier: "Projet repoussé",
+  financement: "Financement non obtenu",
+  vente_prealable: "Doit vendre avant",
+  injoignable: "Jamais joignable",
+  autre: "Autre",
+};
+
+/**
+ * La liste telle que les menus la parcourent : valeur et libellé ensemble,
+ * dans l'ordre du tableau ci-dessus.
+ *
+ * Deux formes pour une seule liste, et c'est délibéré : un `z.enum` exige un
+ * tuple de chaînes littérales, un `<select>` veut des paires. Les dériver
+ * l'une de l'autre, plutôt que de les écrire deux fois, est ce qui garantit
+ * qu'elles ne divergeront pas.
+ */
+export const FREINS = FREINS_VALEURS.map((valeur) => ({
+  valeur,
+  label: FREIN_LABELS[valeur],
+}));
+
+export function estFreinConnu(v: unknown): v is Frein {
+  return typeof v === "string" && v in FREIN_LABELS;
+}
+
+/**
+ * Le libellé, ou la valeur brute.
+ *
+ * Pas de repli sur « Autre » : afficher « Autre » à la place d'une valeur
+ * qu'on ne connaît pas ferait passer une erreur pour une réponse. Rendre la
+ * valeur telle quelle est laid, et c'est précisément ce qu'on veut — un
+ * identifiant technique à l'écran se remarque et se corrige.
+ */
+export function freinLabel(v: string): string {
+  return FREIN_LABELS[v as Frein] ?? v;
+}

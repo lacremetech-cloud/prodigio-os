@@ -180,6 +180,7 @@ export const CHAMPS_FICHE = [
   "minimums",
   "contexte",
   "notes",
+  "frein",
 ] as const;
 export type ChampFiche = (typeof CHAMPS_FICHE)[number];
 
@@ -195,6 +196,7 @@ export const CHAMP_LABELS: Record<ChampFiche, string> = {
   minimums: "Minimums",
   contexte: "Contexte humain",
   notes: "Notes",
+  frein: "Ce qui bloque",
 };
 
 /* ---------------------------------------------------------- Usage et budget */
@@ -332,6 +334,8 @@ export interface FicheRecherche {
   notes: string | null;
   decisionMode: string | null;
   purchaseHorizon: string | null;
+  /** Une valeur de `FREINS`, ou `null` tant que personne ne l'a dit. */
+  frein: string | null;
 }
 
 /** La provenance d'un groupe de champs, telle que l'écran la reçoit. */
@@ -415,6 +419,7 @@ export const CHAMPS_PATCH = {
   creneaux: "creneaux",
   decisionMode: "decision_mode",
   notes: "notes",
+  frein: "frein",
 } as const;
 
 export type ChampPatch = keyof typeof CHAMPS_PATCH;
@@ -470,6 +475,7 @@ export const FICHE_VIDE: FicheRecherche = {
   notes: null,
   decisionMode: null,
   purchaseHorizon: null,
+  frein: null,
 };
 
 /** La ligne `buyer_search_criteria`, telle que l'écran en a besoin. */
@@ -505,6 +511,7 @@ export interface LigneCriteres {
   notes?: string | null;
   decision_mode?: string | null;
   purchase_horizon?: string | null;
+  frein?: string | null;
 }
 
 export function ficheDepuisLigne(ligne: LigneCriteres | null | undefined): FicheRecherche {
@@ -541,6 +548,7 @@ export function ficheDepuisLigne(ligne: LigneCriteres | null | undefined): Fiche
     notes: ligne.notes ?? null,
     decisionMode: ligne.decision_mode ?? null,
     purchaseHorizon: ligne.purchase_horizon ?? null,
+    frein: ligne.frein ?? null,
   };
 }
 
