@@ -146,6 +146,14 @@ const envSchema = z.object({
   SMSFACTOR_API_TOKEN: z.string().min(1).optional(),
   SMSFACTOR_SENDER: z.string().min(1).max(11).optional(),
 
+  // --- Relance WhatsApp (serveur de relance des leads, hors Vercel) ---
+  // Adresse complete du point d'entree (ex. https://…/prodigio/lead) et cle
+  // partagee envoyee dans l'en-tete `X-Cle`. STRICTEMENT serveur : jamais
+  // `NEXT_PUBLIC_`, jamais journalisee. Absentes => aucun envoi, le depot
+  // fonctionne a l'identique.
+  RELANCE_WHATSAPP_URL: facultatifTolerant,
+  RELANCE_WHATSAPP_CLE: facultatifTolerant,
+
   // --- Lien court des brochures ---
   // Base du lien envoye par SMS : `https://brochure.prodigio.fr`. Elle est ici
   // et non dans le code parce qu'elle change une fois (le jour ou le
@@ -478,6 +486,23 @@ export function isSmsFactorConfigured(
 ): boolean {
   const jeton = source.SMSFACTOR_API_TOKEN;
   return typeof jeton === "string" && jeton.trim().length > 0;
+}
+
+/**
+ * Relance WhatsApp configuree ? Il faut l'adresse (en https) ET la cle : sans
+ * cle, le serveur de relance refuserait l'envoi.
+ */
+export function isRelanceWhatsAppConfigured(
+  source: Pick<Env, "RELANCE_WHATSAPP_URL" | "RELANCE_WHATSAPP_CLE"> = env,
+): boolean {
+  const url = source.RELANCE_WHATSAPP_URL;
+  const cle = source.RELANCE_WHATSAPP_CLE;
+  return (
+    typeof url === "string" &&
+    /^https:\/\/\S+$/i.test(url) &&
+    typeof cle === "string" &&
+    cle.length > 0
+  );
 }
 
 export function isBuyerSlackConfigured(

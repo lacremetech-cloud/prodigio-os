@@ -15,6 +15,7 @@ export {
   isEstimationSlackConfigured,
   isBuyerSlackConfigured,
   isSmsFactorConfigured,
+  isRelanceWhatsAppConfigured,
   isMetaCapiConfigured,
   isProductionDeployment,
   modeNouveauxSignaux,

@@ -10,6 +10,7 @@ import {
 } from "../notifications/accuse-depot";
 import { envoyerSms } from "../notifications/smsfactor";
 import { lienBrochure } from "../notifications/lien-brochure";
+import { transmettreALaRelance } from "../notifications/relance-whatsapp";
 import {
   alerterDepotEnEchec,
   alerterNouvelleDemande,
@@ -372,10 +373,33 @@ export async function submitUniversalInterestAction(
           });
         }
       };
+      /* Relance WhatsApp : le serveur de relance ne suit que les biens qu'il
+         connait (par slug) et ignore les autres. Meme regles que l'accuse. */
+      const relance = async () => {
+        try {
+          const resultat = await transmettreALaRelance({
+            slug: request.slug,
+            langue: request.langue,
+            firstName: request.answers.firstName,
+            phone: normalizePhone(request.answers.phoneRaw, request.answers.phoneCountry),
+            email: request.answers.emailRaw,
+          });
+          if (!resultat.envoye && resultat.raison !== "non_configure") {
+            console.warn("relance whatsapp non transmise", {
+              raison: resultat.raison,
+              status: resultat.status ?? null,
+            });
+          }
+        } catch (cause) {
+          console.warn("relance whatsapp en echec", {
+            name: cause instanceof Error ? cause.name : "unknown",
+          });
+        }
+      };
       const suites = async () => {
         // Independantes : une alerte Slack muette ne doit pas priver Meta de sa
         // conversion, ni le prospect de son accuse de reception.
-        await Promise.allSettled([accuse(), alerte(), conversion()]);
+        await Promise.allSettled([accuse(), alerte(), conversion(), relance()]);
       };
       try {
         after(() => suites());
