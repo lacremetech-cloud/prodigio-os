@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
 import { contactsFictifs } from "@/modules/crm/demonstration";
+import { contactsMasques } from "@/modules/crm/auth/coordonnees";
+import { coordonneesMasqueesDepuis } from "@/modules/crm/auth/coordonnees.server";
 import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import { getMembersMap, memberDisplayName } from "@/modules/crm/data/queries";
 import type {
@@ -85,8 +87,27 @@ export async function listVisites(canViewContacts: boolean): Promise<Visite[]> {
     : { data: [] };
   /* Substitution a la source : voir modules/crm/demonstration.ts. */
   const enDemonstration = await modeDemonstrationActif();
+  /* LE MASQUAGE PAR DATE, LUI AUSSI A LA SOURCE.
+     Le jour du dossier ne vit pas sur `contacts` : la table ignore les
+     dossiers, c'est `buyer_profiles.contact_id` qui les relie. On passe donc
+     la correspondance. Un contact porteur de plusieurs dossiers retient le
+     PLUS ANCIEN : si la personne etait deja suivie avant la bascule, un
+     nouveau clic de sa part ne doit pas faire disparaitre un travail en
+     cours. */
+  const jourDuDossierParContact = new Map<string, string | null>();
+  for (const p of (profiles ?? []) as { contact_id: string; created_at: string }[]) {
+    const connu = jourDuDossierParContact.get(p.contact_id);
+    if (connu === undefined || (p.created_at ?? "") < (connu ?? "")) {
+      jourDuDossierParContact.set(p.contact_id, p.created_at ?? null);
+    }
+  }
+  const masqueesDepuis = await coordonneesMasqueesDepuis();
   const contactById = new Map(
-    contactsFictifs((contactRows ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+    contactsMasques(
+      contactsFictifs((contactRows ?? []) as ContactRow[], enDemonstration),
+      masqueesDepuis,
+      jourDuDossierParContact,
+    ).map((c) => [c.id, c]),
   );
 
   // Le bien se lit sur le dernier intérêt du dossier : c'est celui qu'on va

@@ -2,6 +2,19 @@ import type { Metadata } from "next";
 import { membresAffectables } from "@/modules/crm/data/membres";
 import { estResumeIaConfigure } from "@/config";
 import { requireCrmSession } from "@/modules/crm/auth/session";
+
+/* « 2026-12-17 » devient « 17 décembre 2026 ». Un bandeau d'explication qui
+   affiche une date au format de la base se lit comme un message d'erreur. */
+function jourEnClair(jour: string): string {
+  const [a, m, j] = jour.split("-");
+  if (!a || !m || !j) return jour;
+  return new Date(Date.UTC(Number(a), Number(m) - 1, Number(j))).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 import Link from "next/link";
 import { canArchiveBuyer, canTreatBuyers, canViewContactDetails } from "@/modules/crm/auth/roles";
 import { loadBuyerList, toInboxRow } from "@/modules/buyers/crm/queries";
@@ -139,6 +152,18 @@ export default async function BuyersInboxPage({
         <p className="crm-avertissement" role="status">
           Seuls les {items.length} dossiers les plus récents sont chargés. Affinez par projet ou
           par filtre pour atteindre les autres.
+        </p>
+      ) : null}
+
+      {/* LE DIRE UNE FOIS, EN HAUT DE LA LISTE. Sans cette ligne, on découvre
+          le masquage dossier par dossier, sans savoir qu'il y a une règle ni
+          depuis quand — et on conclut à une panne. */}
+      {session.coordonneesMasqueesDepuisLe ? (
+        <p className="crm-avertissement" role="status">
+          Depuis le {jourEnClair(session.coordonneesMasqueesDepuisLe)}, les nouveaux dossiers
+          apparaissent ici sans leurs coordonnées et en lecture seule : ils sont rappelés
+          directement par l&rsquo;agence. Vos dossiers antérieurs restent complets et
+          modifiables.
         </p>
       ) : null}
 

@@ -226,6 +226,62 @@ La ligne `buyer_transmissions` ne change donc **aucune** frontière d'accès.
   `buyer_search_criteria_tags_valides` est révoqué pour `public`, `anon` et
   `authenticated` — un déclencheur n'a pas à être appelable.
 
+### Les coordonnées peuvent être masquées À PARTIR D'UNE DATE
+
+Jusqu'au 17/12/2026, voir un téléphone était une affaire de rôle et rien
+d'autre : `crm_can_view_contact_details()` en base,
+`canViewContactDetails(roles)` côté écrans — on voit tout, ou on ne voit rien.
+
+La réaffectation du traitement des nouveaux leads des Airelles, de Cimalpes vers
+Jean-Charles, ne rentrait pas dans cette forme. Édouard devait **garder** son
+compte et ses 394 dossiers en cours, coordonnées comprises, et **perdre** les
+leads arrivant à partir de ce jour. Ni le rôle, ni le bien, ni l'affectation ne
+tracent cette frontière : c'est une **date**.
+
+`organization_memberships.coordonnees_masquees_depuis_le` (date, nullable) la
+porte. `null` — la valeur de tout le monde — ne masque rien.
+
+| | Dossier créé AVANT la date | Dossier créé LE JOUR de la date ou après |
+|---|---|---|
+| Le dossier apparaît dans les listes | oui | **oui** — il voit le lead arriver |
+| Nom | complet | **prénom + initiale** (« Jean D. ») |
+| Téléphone, e-mail | en clair | **`•••• masqué`** |
+| Écriture (note, appel, stade, tâche, visite, affectation) | oui | **non, lecture seule** |
+| Alertes et récapitulatifs par e-mail | `recoit_alertes_email` décide | idem |
+
+Trois choses à savoir sur cette règle :
+
+1. **La lecture et l'écriture vont ensemble.** Masquer un numéro à l'écran sans
+   fermer l'écriture laisserait une faille bête : une note libre, un compte rendu
+   d'appel, et le numéro revient en clair dans un champ que personne ne masque.
+   Le verrou tient en **un** endroit, `crm_buyer_can_operate`, point de passage
+   des dix-neuf fonctions d'écriture du CRM acquéreurs.
+2. **Le jour retenu est celui du DOSSIER**, pas celui de la demande. Une personne
+   déjà suivie avant la bascule qui reclique reste un dossier en cours.
+3. **Le jour se lit à Paris**, jamais en UTC — convention de tout le CRM. La
+   comparaison est **stricte** : la bascule prend effet le jour même.
+
+Côté écrans, la substitution a lieu **à la source** (`contactsMasques`, à côté de
+`contactsFictifs`), jamais dans les composants : ce qui en découle suit tout
+seul, jusqu'à la charge de page d'un composant client. Le panneau des demandes
+(`listBuyerInterests`) est traité à part, parce qu'il lit ses coordonnées sur
+`buyer_interests` et non sur `contacts` — exactement la raison pour laquelle il
+avait déjà fallu le traiter à part pour le mode démonstration.
+
+**Ce que ce masquage ne fait pas.** Il ferme l'écriture en base, mais il ne
+retire pas au membre le **droit de lire la table** `contacts` et les colonnes de
+contact de `buyer_interests` : la RLS reste au niveau de la LIGNE, pas de la
+colonne. Quelqu'un qui interrogerait l'API avec son propre jeton verrait donc
+encore la valeur brute. C'est le même niveau de garantie que le masquage par
+rôle qui existait avant, et il est proportionné à ce qu'on protège ici — un
+partenaire, pas un adversaire. Le fermer complètement demande de faire passer la
+lecture des contacts par une vue ou une fonction dédiée, ce qui touche tous les
+modules qui lisent `contacts` (mandats, agenda, messagerie) : voir
+[05-OPEN-QUESTIONS.md](05-OPEN-QUESTIONS.md) n° 57.
+
+La date est **posée par migration**, comme `recoit_alertes_email` avant elle. Il
+n'y a pas d'écran pour la changer.
+
 ### Pourquoi `partenaire_lecture` est exclu en V1
 
 Aucun mécanisme de **partage de dossier acquéreur** n'existe encore :

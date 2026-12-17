@@ -14,6 +14,18 @@ export interface CrmSession {
   roles: string[];
   /** Photo de profil du membre, si sa fiche en porte une. */
   avatarUrl: string | null;
+  /**
+   * Jour de bascule du masquage des coordonnées, « AAAA-MM-JJ », ou `null`.
+   *
+   * Les dossiers créés à partir de ce jour ont leurs coordonnées masquées pour
+   * ce membre, et sont pour lui en lecture seule. `null` — le cas de tout le
+   * monde — ne masque rien.
+   *
+   * Portée par la session plutôt que relue par écran : les pages l'ont déjà
+   * sous la main, cela évite un aller-retour par rendu, et surtout aucun écran
+   * ne peut l'oublier faute de l'avoir demandée.
+   */
+  coordonneesMasqueesDepuisLe: string | null;
 }
 
 /**
@@ -49,6 +61,7 @@ export const getCrmSession = cache(async (): Promise<CrmSession | null> => {
   const ligne = Array.isArray(ouverture) ? ouverture[0] : null;
   const roles = Array.isArray(ligne?.roles) ? (ligne.roles as string[]) : [];
   const avatarUrl = ligne?.avatar_url ?? null;
+  const coordonneesMasqueesDepuisLe = ligne?.coordonnees_masquees_depuis_le ?? null;
 
   const courriel = jeton?.claims?.email;
 
@@ -57,6 +70,7 @@ export const getCrmSession = cache(async (): Promise<CrmSession | null> => {
     email: typeof courriel === "string" ? courriel : null,
     roles,
     avatarUrl,
+    coordonneesMasqueesDepuisLe,
   };
 });
 

@@ -11,6 +11,7 @@ import {
   canViewBuyerHistory,
   canViewContactDetails,
 } from "@/modules/crm/auth/roles";
+import { dossierHorsMasquage } from "@/modules/crm/auth/coordonnees";
 import { getBuyerProfileDetail } from "@/modules/buyers/crm/queries";
 import { memberDisplayName } from "@/modules/crm/data/queries";
 import { membresAffectables } from "@/modules/crm/data/membres";
@@ -170,6 +171,16 @@ export default async function BuyerProfilePage({
   const { profile, interests, assignees, tasks, activities, auditEvents, auditIndisponible, members } =
     detail;
 
+  /* CE DOSSIER EST-IL AU-DELA DE MA BASCULE ?
+     Les coordonnées sont déjà remplacées à la source, et la base refuse déjà
+     l'écriture. Reste à le DIRE : un champ qui affiche « •••• masqué » sans
+     explication passe pour une panne, et la personne appelle pour signaler un
+     bug qui n'en est pas un. */
+  const dossierMasque = !dossierHorsMasquage(
+    session.coordonneesMasqueesDepuisLe,
+    profile.created_at,
+  );
+
   /*
    * CE QU'ON A CONFIÉ, ET À QUI.
    *
@@ -268,6 +279,14 @@ export default async function BuyerProfilePage({
 
   return (
     <div className="flex flex-col gap-4">
+      {dossierMasque ? (
+        <p className="crm-avertissement" role="status">
+          Ce dossier est arrivé après la reprise des nouveaux leads : ses coordonnées ne vous
+          sont pas affichées et la fiche est en lecture seule. Il est rappelé directement par
+          l&rsquo;agence. Vos dossiers plus anciens ne changent pas.
+        </p>
+      ) : null}
+
       {/* ------------------------------------------------------------- En-tête */}
       {/*
         Bandeau de tete : tout ce qu'on doit savoir avant de decrocher le

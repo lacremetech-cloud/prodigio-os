@@ -3,6 +3,8 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMembersMap, memberDisplayName, type MemberInfo } from "@/modules/crm/data/queries";
 import { maskContactValue } from "@/modules/crm/auth/roles";
+import { dossierHorsMasquage, nomAbrege } from "@/modules/crm/auth/coordonnees";
+import { coordonneesMasqueesDepuis } from "@/modules/crm/auth/coordonnees.server";
 import { emailFictif, pseudonyme, telephoneFictif } from "@/modules/crm/demonstration";
 import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import type {
@@ -189,10 +191,20 @@ function buyerName(row: InterestSourceRow): string {
  * Les coordonnées ne sont pas traitées ici : `peutVoirLesCoordonnees` rend déjà
  * `false` en démonstration, donc elles sortent masquées comme partout ailleurs.
  */
-function nomAffiche(row: InterestSourceRow, enDemonstration: boolean): string {
-  if (!enDemonstration) return buyerName(row);
-  const { prenom, nom } = pseudonyme(row.contact_id ?? row.id);
-  return `${prenom} ${nom}`;
+function nomAffiche(
+  row: InterestSourceRow,
+  enDemonstration: boolean,
+  masque = false,
+): string {
+  if (enDemonstration) {
+    const { prenom, nom } = pseudonyme(row.contact_id ?? row.id);
+    return masque ? `${prenom} ${nomAbrege(nom) ?? ""}`.trim() : `${prenom} ${nom}`;
+  }
+  if (!masque) return buyerName(row);
+  /* Dossier masque : le prenom et l'initiale. De quoi distinguer deux lignes et
+     en parler a un collegue, pas de quoi retrouver quelqu'un. */
+  const parts = [row.contact_first_name, nomAbrege(row.contact_last_name)].filter(Boolean);
+  return parts.length ? parts.join(" ") : "Acquéreur";
 }
 
 /** Ne recopie que les champs autorisés à traverser vers le navigateur. */
@@ -243,9 +255,44 @@ export async function listBuyerInterests(
     members = await getMembersMap();
   }
 
+  /* LE MASQUAGE PAR DATE, SUR LE PANNEAU DES DEMANDES.
+     C'est l'ecran ou les nouveaux leads apparaissent : il devait etre traite,
+     et il l'est a part des autres pour la meme raison que la demonstration
+     l'avait ete — `buyer_interests` porte ses PROPRES colonnes de contact,
+     recopiees a la soumission, que `contactsMasques` ne voit pas.
+
+     Le jour retenu est celui du DOSSIER, pas celui de la demande : une
+     personne deja suivie avant la bascule qui reclique reste un dossier en
+     cours, pas un nouveau lead. La lecture n'a lieu que s'il y a une bascule,
+     donc elle ne coute rien a personne d'autre. */
+  const masqueesDepuis = await coordonneesMasqueesDepuis();
+  const jourDuDossierParContact = new Map<string, string | null>();
+  if (masqueesDepuis) {
+    const contactIds = [...new Set(rows.map((r) => r.contact_id).filter((v): v is string => !!v))];
+    if (contactIds.length) {
+      const { data: dossiers } = await supabase
+        .from("buyer_profiles")
+        .select("contact_id, created_at")
+        .in("contact_id", contactIds);
+      for (const d of (dossiers ?? []) as { contact_id: string; created_at: string }[]) {
+        const connu = jourDuDossierParContact.get(d.contact_id);
+        if (connu === undefined || (d.created_at ?? "") < (connu ?? "")) {
+          jourDuDossierParContact.set(d.contact_id, d.created_at ?? null);
+        }
+      }
+    }
+  }
+  /* Sans contact rattache, on se rabat sur la date de la demande elle-meme :
+     c'est tout ce qu'on sait d'elle, et ne rien savoir ferme la porte. */
+  const horsMasquage = (row: InterestSourceRow): boolean =>
+    dossierHorsMasquage(
+      masqueesDepuis,
+      row.contact_id ? jourDuDossierParContact.get(row.contact_id) : row.created_at,
+    );
+
   const items: BuyerInterestView[] = rows.map((row) => ({
     interest: toClientFields(row),
-    contactName: nomAffiche(row, enDemonstration),
+    contactName: nomAffiche(row, enDemonstration, !horsMasquage(row)),
     reviewerName: row.reviewed_by ? memberDisplayName(row.reviewed_by, members) : null,
     // Masquage CÔTÉ SERVEUR : la valeur réelle ne quitte jamais le serveur pour
     // un rôle non autorisé.
@@ -258,10 +305,16 @@ export async function listBuyerInterests(
        affiche juste au-dessus. */
     phoneMasked: enDemonstration
       ? telephoneFictif(row.contact_id ?? row.id)
-      : maskContactValue(row.contact_phone ?? row.contact_phone_raw, canViewContacts),
+      : maskContactValue(
+          row.contact_phone ?? row.contact_phone_raw,
+          canViewContacts && horsMasquage(row),
+        ),
     emailMasked: enDemonstration
       ? emailFictif(row.contact_id ?? row.id)
-      : maskContactValue(row.contact_email ?? row.contact_email_raw, canViewContacts),
+      : maskContactValue(
+          row.contact_email ?? row.contact_email_raw,
+          canViewContacts && horsMasquage(row),
+        ),
   }));
 
   return {

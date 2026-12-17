@@ -5,6 +5,8 @@ import { toutesLesLignes } from "@/lib/supabase/pages";
 import { contactName } from "@/modules/crm/format";
 import { maskContactValue } from "@/modules/crm/auth/roles";
 import { activitesFictives, contactsFictifs, contactFictif } from "@/modules/crm/demonstration";
+import { contactsMasques } from "@/modules/crm/auth/coordonnees";
+import { coordonneesMasqueesDepuis } from "@/modules/crm/auth/coordonnees.server";
 import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import { etatDuNumero } from "@/modules/mandates/funnel/normalize";
 import { getMembersMap, memberDisplayName, type MemberInfo } from "@/modules/crm/data/queries";
@@ -388,8 +390,27 @@ export async function loadBuyerList(
      dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
      message WhatsApp pré-rempli. */
   const enDemonstration = await modeDemonstrationActif();
+  /* LE MASQUAGE PAR DATE, LUI AUSSI A LA SOURCE.
+     Le jour du dossier ne vit pas sur `contacts` : la table ignore les
+     dossiers, c'est `buyer_profiles.contact_id` qui les relie. On passe donc
+     la correspondance. Un contact porteur de plusieurs dossiers retient le
+     PLUS ANCIEN : si la personne etait deja suivie avant la bascule, un
+     nouveau clic de sa part ne doit pas faire disparaitre un travail en
+     cours. */
+  const jourDuDossierParContact = new Map<string, string | null>();
+  for (const p of (profiles ?? []) as { contact_id: string; created_at: string }[]) {
+    const connu = jourDuDossierParContact.get(p.contact_id);
+    if (connu === undefined || (p.created_at ?? "") < (connu ?? "")) {
+      jourDuDossierParContact.set(p.contact_id, p.created_at ?? null);
+    }
+  }
+  const masqueesDepuis = await coordonneesMasqueesDepuis();
   const contactById = new Map(
-    contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+    contactsMasques(
+      contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration),
+      masqueesDepuis,
+      jourDuDossierParContact,
+    ).map((c) => [c.id, c]),
   );
   const propertyById = new Map((properties ?? []).map((p) => [p.id, p as PropertyRow]));
   const whatsappParBien = new Map(
@@ -1051,8 +1072,21 @@ export async function getBuyerProfileDetail(
      dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
      message WhatsApp pré-rempli. */
   const contactReel = (contactRow as ContactRow | null) ?? null;
-  const contact =
+  const contactDemo =
     contactReel && (await modeDemonstrationActif()) ? contactFictif(contactReel) : contactReel;
+  /* LE MASQUAGE PAR DATE, SUR LA FICHE AUSSI, ET AU MEME ENDROIT.
+     La fiche est l'ecran ou le numero est le plus en evidence — un bouton
+     d'appel. Elle lit UN dossier : le jour se prend donc directement sur lui,
+     sans carte intermediaire. */
+  const masqueesDepuis = await coordonneesMasqueesDepuis();
+  const contact =
+    contactDemo === null
+      ? null
+      : (contactsMasques(
+          [contactDemo],
+          masqueesDepuis,
+          new Map([[contactDemo.id, profile.created_at]]),
+        )[0] ?? null);
 
   const tasks = (taskRows ?? []) as TaskRow[];
   // Une tâche sans échéance passe après celles qui en ont une.
@@ -1161,8 +1195,27 @@ export async function listBuyersForProperty(
      dès sa lecture, tout ce qui en découle suit : nom, coordonnées masquées,
      message WhatsApp pré-rempli. */
   const enDemonstration = await modeDemonstrationActif();
+  /* LE MASQUAGE PAR DATE, LUI AUSSI A LA SOURCE.
+     Le jour du dossier ne vit pas sur `contacts` : la table ignore les
+     dossiers, c'est `buyer_profiles.contact_id` qui les relie. On passe donc
+     la correspondance. Un contact porteur de plusieurs dossiers retient le
+     PLUS ANCIEN : si la personne etait deja suivie avant la bascule, un
+     nouveau clic de sa part ne doit pas faire disparaitre un travail en
+     cours. */
+  const jourDuDossierParContact = new Map<string, string | null>();
+  for (const p of (profiles ?? []) as { contact_id: string; created_at: string }[]) {
+    const connu = jourDuDossierParContact.get(p.contact_id);
+    if (connu === undefined || (p.created_at ?? "") < (connu ?? "")) {
+      jourDuDossierParContact.set(p.contact_id, p.created_at ?? null);
+    }
+  }
+  const masqueesDepuis = await coordonneesMasqueesDepuis();
   const contactById = new Map(
-    contactsFictifs((contactRows ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+    contactsMasques(
+      contactsFictifs((contactRows ?? []) as ContactRow[], enDemonstration),
+      masqueesDepuis,
+      jourDuDossierParContact,
+    ).map((c) => [c.id, c]),
   );
 
   const assigneesByProfile = new Map<string, string[]>();

@@ -664,3 +664,59 @@ fonctions écrites en une fois ne sont pas relues par les tests : la base l'éta
 - Reprise : essai à blanc (1 715 / 1 296 / 2), application, **second essai à
   blanc à 0** — rejouable. 3 011 provenances écrites, **toutes non validées**,
   1 715 fiches intactes.
+
+## 14. La reprise du rappel des nouveaux leads (17/12/2026)
+
+Décision de Rayyân : les nouveaux leads Prodigio sont rappelés par
+Jean-Charles, avec Antoine en second. Cimalpes ne les reçoit plus et n'en a plus
+les coordonnées. Ce qui est déjà ouvert ne bouge pas.
+
+Le bien concerné est unique — « Les Airelles aux 2 Alpes » est le seul bien
+confié à Édouard — mais le mécanisme, lui, ne nomme personne.
+
+### Les trois canaux qu'il a fallu couper
+
+Les notifications de nouveau lead ne partaient pas d'un seul endroit, et deux
+des trois ne sont pas dans ce dépôt.
+
+1. **Make, module « Cimalpes — tous les leads des Airelles »** : un e-mail à la
+   boîte Sales de Cimalpes à *chaque* demande, sans filtre d'urgence.
+   **Désactivé**, pas supprimé.
+2. **Make, module « Alerte Airelles »** : il écrivait à Antoine, JC et Édouard.
+   **Édouard retiré** ; le module s'appelle désormais « Alerte Airelles —
+   Antoine et JC ».
+3. **Le récapitulatif de 8 h 30, 13 h et 17 h 30** : ses destinataires ne sont
+   pas écrits dans Make, ils sont **calculés par le CRM**
+   (`crm_recap_recipients`, à partir de qui suit le bien, filtré par
+   `recoit_alertes_email`). C'était le canal le plus facile à oublier, et le
+   plus bavard : il porte les noms et les numéros des leads du créneau, trois
+   fois par jour. `recoit_alertes_email` passé à `false`.
+
+Reste **Slack**, canal unique alimenté par `SLACK_BUYER_LEADS_WEBHOOK_URL`.
+Rien dans le code ne dit qui le lit : si quelqu'un de Cimalpes y est invité, la
+coupure se fait **dans Slack**, en le retirant du canal.
+
+### Ce qui change dans l'outil
+
+Le masquage par date est décrit dans
+[06-ACCESS-MODEL.md](06-ACCESS-MODEL.md) — ce qu'il couvre, ce qu'il ne couvre
+pas, et pourquoi la lecture et l'écriture vont ensemble.
+
+Du point de vue d'Édouard, dans l'écran : ses dossiers antérieurs au 17/12 sont
+inchangés, coordonnées comprises, et il continue de les travailler. Les leads
+qui arrivent ensuite apparaissent dans ses listes — il voit le lead arriver,
+c'était la demande — avec le prénom et l'initiale, sans téléphone ni e-mail, et
+la fiche en lecture seule. Deux bandeaux le disent, un en haut de la liste et un
+sur la fiche concernée : un champ qui affiche `•••• masqué` sans explication
+passe pour une panne, et la personne appelle pour signaler un bug qui n'en est
+pas un.
+
+### Ce qui n'a pas été fait, et pourquoi
+
+**Lui retirer le bien** aurait été le geste le plus court — une ligne de
+`property_assignments`. Il lui coupait aussi les 394 dossiers en cours, c'est-à-dire
+exactement ce qu'il fallait préserver.
+
+**Faire suivre les coordonnées à l'affectation** (`buyer_assignments`) ne disait
+rien des 400 dossiers des Airelles : un seul lui est affecté, il les voit par le
+bien.

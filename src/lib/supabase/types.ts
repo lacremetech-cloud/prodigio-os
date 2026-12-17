@@ -194,6 +194,18 @@ export type OrganizationMembershipRow = {
    * Lu par `crm_recap_recipients()`, jamais depuis un écran.
    */
   recoit_alertes_email: boolean;
+  /**
+   * Jour de bascule du masquage des coordonnees acquereur, heure de Paris.
+   *
+   * Les dossiers crees A PARTIR de ce jour ont, pour ce membre, leurs
+   * coordonnees masquees (nom abrege, telephone et e-mail remplaces) et
+   * deviennent en LECTURE SEULE. Les dossiers anterieurs restent entiers.
+   *
+   * `null` -- le cas de tout le monde -- ne masque rien. Posee par migration,
+   * comme `recoit_alertes_email`. Voir `crm_dossier_hors_masquage` en base et
+   * `src/modules/crm/auth/coordonnees.ts` cote ecrans.
+   */
+  coordonnees_masquees_depuis_le: string | null;
 }
 
 export type CrmRoleToken =
@@ -1809,7 +1821,23 @@ export interface Database {
         Returns: {
           roles: string[];
           avatar_url: string | null;
+          coordonnees_masquees_depuis_le: string | null;
         }[];
+      };
+      /** Jour de bascule du masquage des coordonnees, ou null. */
+      crm_coordonnees_masquees_depuis: {
+        Args: Record<string, never>;
+        Returns: string | null;
+      };
+      /** Ce dossier echappe-t-il au masquage pour l'utilisateur courant ? */
+      crm_dossier_hors_masquage: {
+        Args: { p_buyer_profile_id: string };
+        Returns: boolean;
+      };
+      /** Les coordonnees de CE dossier sont-elles visibles pour moi ? */
+      crm_coordonnees_visibles_dossier: {
+        Args: { p_buyer_profile_id: string };
+        Returns: boolean;
       };
       crm_has_access: { Args: Record<string, never>; Returns: boolean };
       /** Remplacée par `crm_list_members_v2`. Conservée le temps qu'un

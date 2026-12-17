@@ -3,6 +3,8 @@ import "server-only";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toutesLesLignes } from "@/lib/supabase/pages";
 import { contactsFictifs } from "@/modules/crm/demonstration";
+import { contactsMasques } from "@/modules/crm/auth/coordonnees";
+import { coordonneesMasqueesDepuis } from "@/modules/crm/auth/coordonnees.server";
 import { modeDemonstrationActif } from "@/modules/crm/demonstration.server";
 import { getMembersMap, memberDisplayName } from "@/modules/crm/data/queries";
 import type { ContactRow } from "@/lib/supabase/types";
@@ -78,11 +80,11 @@ export async function chargerTableauReveil(): Promise<TableauReveil> {
   ] = await Promise.all([
     /* Les fiches ARCHIVÉES sortent de cette liste comme de toutes les autres :
        on ne rappelle pas un doublon ni un mauvais numéro. */
-    toutesLesLignes<{ id: string; contact_id: string }>(
+    toutesLesLignes<{ id: string; contact_id: string; created_at: string }>(
       (de, a) =>
         supabase
           .from("buyer_profiles")
-          .select("id, contact_id")
+          .select("id, contact_id, created_at")
           .is("archive_le", null)
           .order("id")
           .range(de, a),
@@ -179,8 +181,27 @@ export async function chargerTableauReveil(): Promise<TableauReveil> {
   /* MODE DÉMONSTRATION : la substitution a lieu ICI, à la source, comme dans
      `loadBuyerList`. Un écran de plus ne doit pas être un trou de plus. */
   const enDemonstration = await modeDemonstrationActif();
+  /* LE MASQUAGE PAR DATE, LUI AUSSI A LA SOURCE.
+     Le jour du dossier ne vit pas sur `contacts` : la table ignore les
+     dossiers, c'est `buyer_profiles.contact_id` qui les relie. On passe donc
+     la correspondance. Un contact porteur de plusieurs dossiers retient le
+     PLUS ANCIEN : si la personne etait deja suivie avant la bascule, un
+     nouveau clic de sa part ne doit pas faire disparaitre un travail en
+     cours. */
+  const jourDuDossierParContact = new Map<string, string | null>();
+  for (const p of (profiles ?? []) as { contact_id: string; created_at: string }[]) {
+    const connu = jourDuDossierParContact.get(p.contact_id);
+    if (connu === undefined || (p.created_at ?? "") < (connu ?? "")) {
+      jourDuDossierParContact.set(p.contact_id, p.created_at ?? null);
+    }
+  }
+  const masqueesDepuis = await coordonneesMasqueesDepuis();
   const contactById = new Map(
-    contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration).map((c) => [c.id, c]),
+    contactsMasques(
+      contactsFictifs((contacts ?? []) as ContactRow[], enDemonstration),
+      masqueesDepuis,
+      jourDuDossierParContact,
+    ).map((c) => [c.id, c]),
   );
 
   const critereParProfil = new Map((criteres ?? []).map((c) => [c.buyer_profile_id, c]));

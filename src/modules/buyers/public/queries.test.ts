@@ -26,13 +26,22 @@ const h = vi.hoisted(() => ({
   select: vi.fn(),
   rows: [] as Record<string, unknown>[],
   demo: false,
+  /** Date de bascule du masquage des coordonnees, ou null. */
+  masqueesDepuis: null as string | null,
+  /** Les dossiers que `buyer_profiles` rend, quand une bascule est posee. */
+  dossiers: [] as { contact_id: string; created_at: string }[],
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
-    from: () => ({
+    from: (table: string) => ({
       select: (colonnes: string) => {
         h.select(colonnes);
+        /* Deux lectures desormais : les manifestations, et — seulement quand
+           une bascule existe — le jour des dossiers correspondants. */
+        if (table === "buyer_profiles") {
+          return { in: async () => ({ data: h.dossiers, error: null }) };
+        }
         return {
           eq: () => ({ order: async () => ({ data: h.rows, error: null }) }),
         };
@@ -43,6 +52,10 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/modules/crm/demonstration.server", () => ({
   modeDemonstrationActif: async () => h.demo,
+}));
+
+vi.mock("@/modules/crm/auth/coordonnees.server", () => ({
+  coordonneesMasqueesDepuis: async () => h.masqueesDepuis,
 }));
 
 vi.mock("@/modules/crm/data/queries", () => ({
@@ -110,6 +123,62 @@ beforeEach(() => {
   h.select.mockReset();
   h.rows = [ligne()];
   h.demo = false;
+  h.masqueesDepuis = null;
+  h.dossiers = [{ contact_id: "contact-1", created_at: "2026-12-01T10:00:00.000Z" }];
+});
+
+/* -------------------------------------------------------------------------
+   LE MASQUAGE PAR DATE, SUR LE PANNEAU DES DEMANDES.
+
+   C'est l'ecran ou les nouveaux leads apparaissent, et le seul du CRM a lire
+   ses coordonnees sur `buyer_interests` plutot que sur `contacts` — donc le
+   seul que `contactsMasques` ne couvre pas. Il avait deja ete le dernier a
+   recevoir le mode demonstration, pour exactement la meme raison.
+   ------------------------------------------------------------------------- */
+describe("listBuyerInterests — masquage par date de bascule", () => {
+  it("un dossier anterieur a la bascule garde ses coordonnees", async () => {
+    h.masqueesDepuis = "2026-12-17";
+    h.dossiers = [{ contact_id: "contact-1", created_at: "2026-12-16T19:00:00.000Z" }];
+    const item = await seulItem(true);
+    expect(item.phoneMasked).toBe(TELEPHONE);
+    expect(item.contactName).toBe("Jean Dupont");
+  });
+
+  it("un dossier du jour de la bascule sort sans coordonnees et au nom abrege", async () => {
+    h.masqueesDepuis = "2026-12-17";
+    h.dossiers = [{ contact_id: "contact-1", created_at: "2026-12-17T00:17:00.000Z" }];
+    const item = await seulItem(true);
+    expect(item.phoneMasked).toBe("•••• masqué");
+    expect(item.emailMasked).toBe("•••• masqué");
+    expect(item.contactName).toBe("Jean D.");
+  });
+
+  it("la valeur reelle ne quitte pas le serveur pour un dossier masque", async () => {
+    h.masqueesDepuis = "2026-12-17";
+    h.dossiers = [{ contact_id: "contact-1", created_at: "2026-12-17T00:17:00.000Z" }];
+    const summary = await listBuyerInterests("bien-1", true);
+    const charge = JSON.stringify(summary);
+    for (const valeur of [TELEPHONE, TELEPHONE_SAISI, EMAIL, EMAIL_SAISI]) {
+      expect(charge).not.toContain(valeur);
+    }
+    /* Le nom de famille complet non plus : il sort abrege. */
+    expect(charge).not.toContain("Dupont");
+  });
+
+  it("sans bascule, rien ne change et la base n'est pas relue", async () => {
+    const item = await seulItem(true);
+    expect(item.phoneMasked).toBe(TELEPHONE);
+    /* Une seule lecture : celle des manifestations. Le cout du masquage ne
+       doit peser que sur qui en fait l'objet. */
+    expect(h.select).toHaveBeenCalledTimes(1);
+  });
+
+  it("un contact rattache a aucun dossier connu est masque", async () => {
+    h.masqueesDepuis = "2026-12-17";
+    h.dossiers = [];
+    const item = await seulItem(true);
+    expect(item.phoneMasked).toBe("•••• masqué");
+  });
 });
 
 describe("listBuyerInterests — droit refusé", () => {
