@@ -841,3 +841,122 @@ renseignés : une zone citée par 3 dossiers sur 400 reste une zone citée par
   `authenticated` et **une seule surcharge**.
 - Répartition des freins en base après reprise : `pas_de_projet` 415,
   `autre` 47, `budget` 7, `injoignable` 4, `ailleurs` 1, `deja_achete` 1.
+
+## 16. Lire la note d'appel et proposer la fiche (17/12/2026)
+
+Étape 4 de la mission « mettre le bon bien en face du bon acheteur ».
+**Le volet consentement des landing pages n'est pas traité** : décision
+explicite, « on y va sans verrou de consentement ».
+
+### Le problème
+
+La fiche de recherche existe depuis l'étape 2, et personne ne la remplit. Non
+par mauvaise volonté : au téléphone, on note ce qui se dit dans la zone de
+compte rendu, en prose, parce que c'est ce que permet de faire la main pendant
+qu'on écoute. La zone, le budget, l'échéance, le nombre de chambres y sont
+presque toujours. Ils y restent. Les champs de la fiche, eux, attendent un
+second passage que personne ne fait.
+
+L'étape 4 ne demande pas un effort de plus : elle **relit la note déjà écrite**
+et propose ce qu'elle y trouve.
+
+### Quatre règles, tenues par le code
+
+1. **Rien ne s'écrit sans un clic.** L'action qui lit la note (
+   `proposerFicheDepuisNoteAction`) ne fait aucune écriture, et c'est vérifié
+   par un test. Elle rend des propositions. L'écriture passe par l'action
+   d'enregistrement existante, celle qu'un humain déclenche.
+2. **Chaque proposition porte sa citation.** Le modèle doit rendre, pour chaque
+   bloc, le fragment de la note qui le justifie. Un bloc sans citation est
+   jeté avant même d'arriver à l'écran : pas de citation, pas de proposition.
+3. **Ce qu'un humain a dit ne se fait pas écraser en silence.** Une proposition
+   qui contredit une valeur déjà posée par un humain (origine `formulaire`,
+   `appel` ou `appel_assiste`) arrive **décochée**. Ce qui contredit une valeur
+   seulement déduite arrive cochée. Ce qui confirme l'existant est affiché mais
+   jamais renvoyé en base : on ne réécrit pas une valeur identique pour le
+   plaisir d'en changer la provenance.
+4. **Tout ce qui n'est pas dans un vocabulaire fermé est jeté.** Les tranches
+   d'horizon, les usages, le neuf ou l'ancien, les financements, les freins, les
+   canaux : le schéma remis au modèle est **construit depuis les listes du
+   produit**, pas recopié. Une valeur hors liste ne franchit pas le module de
+   lecture.
+
+### La cinquième origine : `appel_assiste`
+
+« Dit au téléphone, saisi avec l'aide de l'IA ». Pourquoi pas `ia` : l'origine
+dit **d'où vient l'information**, pas qui a cliqué. Ce qui est écrit après
+lecture d'une note vient de la bouche de l'acquéreur, pas du modèle ; classé
+`ia`, le CRM le traiterait comme une déduction et `origineFiable()` le
+rejetterait, si bien que la relecture suivante l'écraserait sans prévenir.
+Pourquoi pas `appel` tout court : on perdrait l'information qu'une machine
+l'avait proposé et qu'un humain l'a coché, la seule chose qui permettra un jour
+de mesurer si cette lecture vaut quelque chose.
+
+`appel_assiste` compte donc comme `appel` dans `origineFiable()`, et se
+distingue dans la provenance.
+
+### Fonctions
+
+| Fonction | Rôle | Droits |
+| --- | --- | --- |
+| `crm_criteres_origines()` | Les cinq origines, liste unique | `authenticated`, `service_role` |
+| `crm_origine_se_valide(text)` | Une origine peut-elle se dire validée | `authenticated`, `service_role` |
+
+Les deux contraintes de `buyer_criteria_sources` les **lisent** au lieu d'en
+garder une copie : `buyer_criteria_sources_origine_check` appelle
+`crm_criteres_origines()`, `buyer_criteria_sources_deduit_non_valide` appelle
+`crm_origine_se_valide(origine)`. Ajouter une sixième origine un jour ne
+demandera pas de retrouver les deux endroits où la liste était recopiée.
+
+### Le défaut trouvé avant livraison
+
+`crm_buyer_criteres_enregistrer` refusait une origine inconnue en testant
+`p_origine not in ('bien_clique','formulaire','appel','ia')`, et ne retirait la
+validation que pour `'ia'`. Or la contrainte, elle, refuse aussi
+`bien_clique` : un appel avec `p_origine => 'bien_clique'` serait tombé sur une
+**violation de contrainte** au lieu d'une erreur métier lisible. Les deux tests
+passent maintenant par les fonctions, donc par la même liste.
+
+### L'inventaire de sécurité, rouvert
+
+En inscrivant les fonctions de l'étape 4 à `execute-surface.ts`, le filet s'est
+révélé troué : l'inventaire s'était arrêté aux dix-sept fonctions d'origine
+pendant que le module en gagnait trente-six. **Vingt-quatre noms manquaient.**
+Le test passait quand même, parce qu'il ne vérifiait que les droits des
+fonctions inscrites, jamais l'exhaustivité.
+
+Les cinquante-cinq signatures du module y figurent désormais, et un test
+d'exhaustivité relit chaque `create function` des migrations : une fonction
+nouvelle ne peut plus échapper à l'inventaire, donc plus être livrée sans que
+quelqu'un ait écrit noir sur blanc qui a le droit de l'appeler.
+
+Ce que l'inventaire a mis au jour, et qui **reste à refermer** (voir
+`docs/05-OPEN-QUESTIONS.md`) : deux écritures, `crm_buyer_create_task` (la
+surcharge à six paramètres) et `crm_buyer_update_task`, sont exécutables par
+`anon`. Même cause pour les deux : `create or replace function` conserve les
+droits quand la signature ne bouge pas, mais une signature différente crée une
+fonction **neuve**, qui repart des privilèges par défaut de Supabase, c'est à
+dire `EXECUTE` pour `public`. La surcharge d'origine, à cinq paramètres, est
+restée fermée : la révocation avait été écrite une fois, puis oubliée en
+ajoutant le bien. La porte interne tient (`auth.uid()` est nul pour un
+anonyme : les deux fonctions refusent), mais une porte de secours n'est pas une
+porte.
+
+### Vérifications
+
+- `crm_criteres_origines()` rend les cinq valeurs ;
+  `crm_origine_se_valide('appel_assiste')` vrai, `('ia')` et `('bien_clique')`
+  faux ; `crm_buyer_criteres_enregistrer` garde **une seule surcharge** ; les
+  deux contraintes citent bien les fonctions et plus aucune valeur en dur.
+- Diff du corps de `crm_buyer_criteres_enregistrer` relu ligne à ligne :
+  **exactement deux changements**, les deux ci-dessus.
+- 37 tests sur le module de lecture, dont « sans citation, pas de proposition »,
+  « rien hors des vocabulaires du produit », « ce qu'un humain a dit ne s'écrase
+  pas en silence », « seul ce qui est coché part en base » et « l'action qui
+  propose n'écrit rien ».
+- **Aucun appel réel au modèle n'a été exercé** : le chemin passe par
+  l'interface et aucune clé n'était disponible en session. Le premier appel
+  véritable sera celui du premier commercial qui cliquera.
+- Aucune note d'appel n'est journalisée, nulle part : elle porte un nom, un
+  budget et parfois une situation familiale. On consigne la cause d'une erreur,
+  jamais la matière.

@@ -582,15 +582,24 @@ horizons, 0 note. Et les 1 715 « zones recherchées » n'étaient pas des zones
 c'était le bien cliqué (811 fois Font-Romeu, 458 fois Cassis).
 
 - **Une valeur sans provenance n'est pas une information.** Chaque groupe de
-  champs (`buyer_criteria_sources`, onze groupes) porte d'où il vient —
-  `bien_clique`, `formulaire`, `appel`, `ia` — avec sa date et son auteur.
-  « Déduit du bien cliqué » n'est pas « dit au téléphone » : l'écran le dit à
-  l'endroit où la valeur est lue, et la liste « À réveiller » n'affiche une
-  zone que si quelqu'un l'a dite.
+  champs (`buyer_criteria_sources`, douze groupes) porte d'où il vient —
+  `bien_clique`, `formulaire`, `appel`, `appel_assiste`, `ia` — avec sa date et
+  son auteur. « Déduit du bien cliqué » n'est pas « dit au téléphone » : l'écran
+  le dit à l'endroit où la valeur est lue, et la liste « À réveiller » n'affiche
+  une zone que si quelqu'un l'a dite. La liste des origines vit dans
+  `crm_criteres_origines()`, que la contrainte **lit** au lieu d'en garder une
+  copie.
+- **« Dit au téléphone, saisi avec l'aide de l'IA » est une origine à part.**
+  `appel_assiste` (étape 4) désigne une valeur que le modèle a proposée en
+  relisant la note d'appel et qu'un humain a cochée. Elle vient de la bouche de
+  l'acquéreur, pas du modèle : elle compte donc comme `appel` pour la fiabilité,
+  tout en restant distincte dans la provenance, pour qu'on puisse un jour
+  mesurer ce que cette lecture vaut.
 - **Une valeur proposée par l'IA n'est vraie qu'une fois validée.** Ce n'est pas
   une règle de fonction mais une **contrainte** :
   `buyer_criteria_sources_deduit_non_valide` interdit à une origine `ia` ou
-  `bien_clique` de porter une validation.
+  `bien_clique` de porter une validation. Elle appelle
+  `crm_origine_se_valide(origine)` : la règle est écrite à un seul endroit.
 - **L'horizon se date** (`horizon_pose_le`). Sans la date de pose, « 6 à 12
   mois » dit il y a un an se relit comme dit aujourd'hui, et le vivier ne
   remonte jamais.

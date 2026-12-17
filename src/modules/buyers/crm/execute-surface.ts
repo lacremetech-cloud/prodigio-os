@@ -23,7 +23,15 @@ export type ExecuteCategory =
   /** 3. Helper interne, appelé uniquement par une autre fonction SECURITY DEFINER. */
   | "helper_interne"
   /** 4. Helper requis DIRECTEMENT par une politique RLS. */
-  | "helper_rls";
+  | "helper_rls"
+  /** 5. Vocabulaire ferme : une liste de valeurs ou une regle pure, aucune donnee. */
+  | "vocabulaire_ferme"
+  /** 6. Fonction de declencheur : PostgreSQL refuse tout appel direct. */
+  | "declencheur_table"
+  /** 7. Reprise de donnees, lancee a la main par le service, jamais par l'interface. */
+  | "reprise_service_role"
+  /** 8. Helper interne qui a garde EXECUTE par heritage — revocation en attente. */
+  | "helper_interne_ouvert";
 
 export interface ExecuteSurfaceEntry {
   /** Signature d'identité exacte, telle que renvoyée par `pg_proc`. */
@@ -36,9 +44,13 @@ export interface ExecuteSurfaceEntry {
 }
 
 /**
- * Les 21 fonctions SQL du module CRM Acquéreurs, classées : les 17 créées par
- * `buyers_crm_v1`, plus `crm_buyer_interest_set_status` héritée de la migration
- * de l'expérience publique du bien.
+ * TOUTES les fonctions SQL du module CRM Acquéreurs, classées — une par
+ * signature d'identité, surcharges comprises. L'exhaustivité est elle-même
+ * vérifiée par un test : il relit chaque `create function` des migrations dont
+ * le nom appartient au module et refuse qu'une seule manque ici. Sans ce test,
+ * l'inventaire s'était troué en silence — vingt-quatre fonctions nées après
+ * `buyers_crm_v1` n'y figuraient pas, dont deux écritures devenues exécutables
+ * par `anon`.
  *
  * ⚠️ `crm_buyer_profile_access` est le SEUL helper appelé directement par les
  * politiques RLS. L'expression d'une politique est évaluée avec les privilèges
@@ -52,6 +64,30 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
     category: "point_entree_public",
     grants: ["anon", "authenticated"],
     callers: "Funnel Acquéreur public (action serveur Next).",
+  },
+  /* Les trois autres portes que le visiteur anonyme pousse pour de bon : elles
+     servent la page du formulaire AVANT qu'il dépose quoi que ce soit, et la
+     brochure APRÈS. Elles sont appelées en RPC directe depuis le funnel, pas
+     depuis une fonction `security definer` : leur `anon` est nécessaire.
+     Chacune ne rend que ce que la page publique montre déjà — jamais le
+     webhook ni une coordonnée. */
+  {
+    signature: "buyer_form_context(text)",
+    category: "point_entree_public",
+    grants: ["anon", "authenticated"],
+    callers: "Funnel public — configuration de la page du bien (public-queries, en-têtes).",
+  },
+  {
+    signature: "buyer_form_budget(text)",
+    category: "point_entree_public",
+    grants: ["anon", "authenticated"],
+    callers: "Funnel public — tranches de budget proposées sur le formulaire.",
+  },
+  {
+    signature: "buyer_form_brochure(text, uuid, text)",
+    category: "point_entree_public",
+    grants: ["anon", "authenticated"],
+    callers: "Funnel public — lien de brochure rendu après le dépôt.",
   },
 
   // --- 2. Actions CRM authentifiées -----------------------------------------
@@ -70,10 +106,6 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
     ["crm_buyer_log_activity(uuid, text, text, text, timestamp with time zone)", "Fiche acquéreur — activités"],
     ["crm_buyer_create_task(uuid, text, text, timestamp with time zone, uuid)", "Fiche acquéreur — tâches"],
     ["crm_buyer_set_task_status(uuid, text)", "Fiche acquéreur et écran Tâches"],
-    [
-      "crm_buyer_update_task(uuid, text, timestamp with time zone, uuid, boolean)",
-      "Fiche acquéreur — correction d'une tâche ouverte",
-    ],
     ["crm_buyer_property_matches(uuid, integer)", "Fiche acquéreur — biens suggérés"],
     ["crm_buyer_interest_set_status(uuid, text)", "Fabrique de biens — réception des intérêts"],
     /* Les deux seules actions du module réservées au rôle `administrateur`
@@ -140,6 +172,42 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
       "crm_buyer_reveil_tache(uuid, uuid)",
       "Écran À réveiller et fiche acquéreur — poser la relance d'horizon",
     ],
+    /* PRENDRE UN DOSSIER, LE RELÂCHER. Le setter se déclare sur le dossier
+       qu'il appelle, pour que deux personnes ne téléphonent pas à la même. */
+    ["crm_buyer_claim(uuid)", "Kanban et fiche acquéreur — prendre le dossier"],
+    ["crm_buyer_release(uuid)", "Fiche acquéreur — relâcher le dossier pris"],
+    /* L'ÉTAPE PAR BIEN. Un même acquéreur peut être à « visite » sur un chalet
+       et à « nouveau » sur un autre : le stade vit sur l'intérêt, pas sur la
+       personne. `crm_buyer_set_interest_stage` écrit cette étape-là. */
+    [
+      "crm_buyer_set_interest_stage(uuid, text)",
+      "Kanban par bien et fiche acquéreur — étape d'un dossier sur un bien",
+    ],
+    /* LE COMPTE RENDU D'APPEL, en un seul geste : ce qui s'est dit, le stade,
+       la qualification, la prochaine échéance. Les deux surcharges de
+       `crm_buyer_enregistrer` coexistent — celle à douze paramètres délègue à
+       celle à treize, qui prend en plus le bien concerné. On ne remplace pas
+       la première : des appels en vol la nomment encore. */
+    [
+      "crm_buyer_record_treatment(uuid, text, text, text, text, text, text, timestamp with time zone, text, uuid)",
+      "Fiche acquéreur — compte rendu d'appel (forme historique)",
+    ],
+    [
+      "crm_buyer_enregistrer(uuid, text, timestamp with time zone, text, text, text, text, text, timestamp with time zone, text, uuid, uuid)",
+      "Fiche acquéreur — compte rendu d'appel (12 paramètres, délègue à la suivante)",
+    ],
+    [
+      "crm_buyer_enregistrer(uuid, uuid, text, timestamp with time zone, text, text, text, text, text, timestamp with time zone, text, uuid, uuid)",
+      "Fiche acquéreur — compte rendu d'appel (13 paramètres, avec le bien)",
+    ],
+    /* LA CARTE DE LA DEMANDE : la seule LECTURE agrégée du module. Elle est
+       `security invoker`, et non `definer` : elle lit les tables sous les
+       politiques RLS de celui qui la demande, si bien qu'un commercial ne voit
+       la demande que de ses dossiers à lui. */
+    [
+      "crm_carte_demande(uuid, date, date)",
+      "Écran La carte de la demande — lecture agrégée, sous RLS de l'appelant",
+    ],
   ] as const).map(
     ([signature, callers]): ExecuteSurfaceEntry => ({
       signature,
@@ -148,6 +216,32 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
       callers,
     }),
   ),
+
+  // --- 2 bis. Écritures restées ouvertes à `anon` (dette) --------------------
+  /* Deux ÉCRITURES du CRM sont exécutables par un visiteur anonyme. Ce n'est
+     pas un choix : `create or replace function` garde les droits quand la
+     signature ne bouge pas, mais une signature différente crée une fonction
+     NEUVE, qui repart des privilèges par défaut de Supabase — EXECUTE pour
+     `public`, donc pour `anon`. Les deux ont gagné un paramètre en cours de
+     route ; la surcharge d'origine de `crm_buyer_create_task`, à cinq
+     paramètres, est restée fermée, ce qui montre que la révocation avait bien
+     été écrite une fois, puis oubliée en ajoutant le bien.
+
+     La porte interne tient (`auth.uid()` est nul pour un anonyme : les deux
+     fonctions refusent), mais une porte de secours n'est pas une porte. La
+     révocation est écrite et attend d'être appliquée — docs/05-OPEN-QUESTIONS. */
+  {
+    signature: "crm_buyer_create_task(uuid, text, text, timestamp with time zone, uuid, uuid)",
+    category: "action_crm_authentifiee",
+    grants: ["anon", "authenticated"],
+    callers: "Fiche acquéreur et écran Tâches — poser une tâche rattachée à un bien.",
+  },
+  {
+    signature: "crm_buyer_update_task(uuid, text, timestamp with time zone, uuid, boolean)",
+    category: "action_crm_authentifiee",
+    grants: ["anon", "authenticated"],
+    callers: "Fiche acquéreur — correction d'une tâche ouverte.",
+  },
 
   // --- 3. Helpers internes (aucun droit public/anon/authenticated) ----------
   {
@@ -178,6 +272,122 @@ export const BUYER_EXECUTE_SURFACE: readonly ExecuteSurfaceEntry[] = [
     callers:
       "Politiques RLS buyer_profiles_read, buyer_search_criteria_read, buyer_assignments_read, buyer_interests_profile_read, tasks_crm_read, activities_crm_read — évaluées avec les privilèges du rôle appelant.",
   },
+
+  // --- 5. Vocabulaires fermés -----------------------------------------------
+  /* Des listes de valeurs et des règles pures : elles ne lisent aucune table et
+     ne rendent que ce que le produit a décidé d'appeler les choses. Les
+     contraintes `check` les LISENT, au lieu d'en garder une copie, pour qu'une
+     valeur ajoutée au produit n'ait pas à être recopiée en deux endroits. */
+  ...([
+    ["crm_freins()", ["authenticated"], "Contrainte buyer_search_criteria_frein_connu ; fiche de recherche."],
+    [
+      "crm_frein_depuis_motif(text)",
+      ["authenticated"],
+      "crm_buyer_enregistrer (écarter un dossier laisse un mot qui se compte) et la reprise.",
+    ],
+    [
+      "crm_criteres_origines()",
+      ["authenticated"],
+      "Contrainte buyer_criteria_sources_origine_check ; crm_buyer_criteres_enregistrer.",
+    ],
+    [
+      "crm_origine_se_valide(text)",
+      ["authenticated"],
+      "Contrainte buyer_criteria_sources_deduit_non_valide ; crm_buyer_criteres_enregistrer.",
+    ],
+    /* Les trois suivantes ont gardé `anon` : voir ANON_A_REVOQUER plus bas. */
+    [
+      "crm_criteres_champs()",
+      ["anon", "authenticated"],
+      "Contrainte buyer_criteria_sources_champ_check ; crm_buyer_criteres_enregistrer.",
+    ],
+    ["crm_horizon_tranches()", ["anon", "authenticated"], "Fiche de recherche — tranches d'horizon."],
+    [
+      "crm_reveil_echeance(text, date, date)",
+      ["anon", "authenticated"],
+      "Écran À réveiller — échéance calculée depuis l'horizon.",
+    ],
+  ] as const).map(
+    ([signature, grants, callers]): ExecuteSurfaceEntry => ({
+      signature,
+      category: "vocabulaire_ferme",
+      grants,
+      callers,
+    }),
+  ),
+
+  // --- 6. Fonctions de déclencheur ------------------------------------------
+  /* Elles ne sont appelées par personne : un déclencheur les porte. PostgreSQL
+     refuse tout appel direct (« trigger functions can only be called as
+     triggers », vérifié en base), si bien que le privilège EXECUTE y est sans
+     portée — d'où leur exclusion du calcul des portes publiques. */
+  ...([
+    [
+      "buyer_rouvrir_si_archive()",
+      ["anon", "authenticated"],
+      "Déclencheur sur buyer_interests — rouvre un dossier archivé qui redonne signe de vie.",
+    ],
+    [
+      "buyer_transmissions_partenaire_valide()",
+      ["authenticated"],
+      "Déclencheur sur buyer_transmissions — refuse une agence suspendue.",
+    ],
+    [
+      "buyer_search_criteria_tags_valides()",
+      [],
+      "Déclencheur sur buyer_search_criteria — refuse un critère hors de la liste commune.",
+    ],
+  ] as const).map(
+    ([signature, grants, callers]): ExecuteSurfaceEntry => ({
+      signature,
+      category: "declencheur_table",
+      grants,
+      callers,
+    }),
+  ),
+
+  // --- 7. Reprises de données ------------------------------------------------
+  /* Lancées à la main, une fois, par le service, et toujours après un essai à
+     blanc. Ni `anon` ni `authenticated` : l'interface ne doit jamais pouvoir
+     les déclencher, même par accident. */
+  {
+    signature: "crm_reprise_fiche_de_recherche(boolean)",
+    category: "reprise_service_role",
+    grants: [],
+    callers: "Reprise manuelle (service_role) — remplit la fiche depuis ce qui était déjà écrit.",
+  },
+  {
+    signature: "crm_reprise_freins(boolean)",
+    category: "reprise_service_role",
+    grants: [],
+    callers: "Reprise manuelle (service_role) — déduit « ce qui bloque » des motifs écrits en clair.",
+  },
+
+  // --- 8. Helpers internes restés ouverts (dette) ----------------------------
+  /* Ce sont de vrais helpers internes : seules des fonctions `security definer`
+     les appellent (vérifié — aucune vue, contrainte, politique, valeur par
+     défaut ni index ne les nomme). Ils ont gardé `authenticated` parce qu'un
+     changement de signature recrée la fonction et lui rend les privilèges par
+     défaut de Supabase. La révocation est écrite et attend d'être appliquée :
+     voir docs/05-OPEN-QUESTIONS.md. */
+  {
+    signature: "crm_buyer_interest_rank(text)",
+    category: "helper_interne_ouvert",
+    grants: ["authenticated"],
+    callers: "crm_buyer_set_interest_stage, crm_buyer_sync_profile_stage (SECURITY DEFINER).",
+  },
+  {
+    signature: "buyer_choice_bounds(text)",
+    category: "helper_interne_ouvert",
+    grants: ["authenticated"],
+    callers: "buyer_form_budget et submit_buyer_interest (SECURITY DEFINER).",
+  },
+  {
+    signature: "crm_buyer_sync_profile_stage(uuid)",
+    category: "helper_interne_ouvert",
+    grants: ["authenticated"],
+    callers: "crm_buyer_set_interest_stage, crm_buyer_record_treatment, crm_buyer_enregistrer (SECURITY DEFINER).",
+  },
 ] as const;
 
 /** Nom de fonction extrait d'une signature d'identité. */
@@ -191,7 +401,41 @@ export const INTERNAL_HELPERS: readonly string[] = BUYER_EXECUTE_SURFACE.filter(
   (e) => e.category === "helper_interne",
 ).map((e) => functionName(e.signature));
 
-/** Fonctions devant rester exécutables par `anon` (points d'entrée publics). */
-export const PUBLIC_ENTRY_POINTS: readonly string[] = BUYER_EXECUTE_SURFACE.filter((e) =>
-  e.grants.includes("anon"),
+/**
+ * Fonctions exécutables par `anon`, hors fonctions de déclencheur — celles-ci
+ * sont exclues parce que PostgreSQL y refuse tout appel direct : leur privilège
+ * EXECUTE ne donne accès à rien.
+ *
+ * La liste attendue est exactement `PORTES_PUBLIQUES` suivie de
+ * `ANON_A_REVOQUER` : toute autre fonction qui gagnerait `anon` fait échouer le
+ * test, y compris par le détour d'un changement de signature.
+ */
+export const PUBLIC_ENTRY_POINTS: readonly string[] = BUYER_EXECUTE_SURFACE.filter(
+  (e) => e.grants.includes("anon") && e.category !== "declencheur_table",
 ).map((e) => functionName(e.signature));
+
+/**
+ * Les quatre portes que le visiteur anonyme pousse POUR DE BON : le dépôt, la
+ * configuration de la page du bien, les tranches de budget, la brochure. Elles
+ * sont appelées en RPC directe depuis le funnel public.
+ */
+export const PORTES_PUBLIQUES: readonly string[] = [
+  "submit_buyer_interest",
+  "buyer_form_context",
+  "buyer_form_budget",
+  "buyer_form_brochure",
+];
+
+/**
+ * Ce qui a gagné `anon` par accident, et qu'une migration de révocation attend
+ * de fermer (voir docs/05-OPEN-QUESTIONS.md). Cette liste est faite pour
+ * RÉTRÉCIR : quand la révocation est appliquée, le nom sort d'ici, et le test
+ * de cohérence avec les migrations le confirme.
+ */
+export const ANON_A_REVOQUER: readonly string[] = [
+  "crm_buyer_create_task",
+  "crm_buyer_update_task",
+  "crm_criteres_champs",
+  "crm_horizon_tranches",
+  "crm_reveil_echeance",
+];

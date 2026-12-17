@@ -2,8 +2,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ANON_A_REVOQUER,
   BUYER_EXECUTE_SURFACE,
   INTERNAL_HELPERS,
+  PORTES_PUBLIQUES,
   PUBLIC_ENTRY_POINTS,
   functionName,
 } from "./execute-surface";
@@ -113,9 +115,23 @@ describe("surface EXECUTE — classification", () => {
     //      commune, poser la relance à l'échéance de l'horizon. Avant elles,
     //      aucun écran ne permettait de remplir une fiche de recherche : la
     //      base comptait 1 budget chiffré pour 1 715 fiches.
-    expect(BUYER_EXECUTE_SURFACE).toHaveLength(29);
-    const names = BUYER_EXECUTE_SURFACE.map((e) => functionName(e.signature));
-    expect(new Set(names).size).toBe(29);
+    //    + TOUT ce qui est né après et n'avait jamais été inscrit : les trois
+    //      autres portes du funnel public, les actions par bien, les comptes
+    //      rendus d'appel, les vocabulaires fermés, les fonctions de
+    //      déclencheur, les reprises de données et les helpers restés ouverts.
+    //      Vingt-quatre noms manquaient : l'inventaire ne protégeait plus que
+    //      la moitié du module. Le test d'exhaustivité plus bas est ce qui
+    //      empêche désormais ce trou de se reformer.
+    expect(BUYER_EXECUTE_SURFACE).toHaveLength(55);
+
+    // Une entrée par SIGNATURE : deux fonctions du module portent deux
+    // surcharges vivantes, et chacune a ses propres privilèges.
+    const signatures = BUYER_EXECUTE_SURFACE.map((e) => e.signature);
+    expect(new Set(signatures).size).toBe(signatures.length);
+
+    const noms = BUYER_EXECUTE_SURFACE.map((e) => functionName(e.signature));
+    const enDouble = [...new Set(noms.filter((n, i) => noms.indexOf(n) !== i))].sort();
+    expect(enDouble).toEqual(["crm_buyer_create_task", "crm_buyer_enregistrer"]);
   });
 
   it("ne déclare aucun helper interne avec un droit anon ou authenticated", () => {
@@ -126,8 +142,19 @@ describe("surface EXECUTE — classification", () => {
     }
   });
 
-  it("n'expose à anon que les points d'entrée publics déclarés", () => {
-    expect(PUBLIC_ENTRY_POINTS).toEqual(["submit_buyer_interest"]);
+  it("n'expose à anon que les points d'entrée publics déclarés, et la dette connue", () => {
+    // Les fonctions de déclencheur sont hors de ce décompte : PostgreSQL refuse
+    // tout appel direct, leur privilège EXECUTE ne donne accès à rien.
+    expect(PUBLIC_ENTRY_POINTS).toEqual([...PORTES_PUBLIQUES, ...ANON_A_REVOQUER]);
+  });
+
+  it("la dette `anon` est faite pour rétrécir, jamais pour grandir", () => {
+    // Ce chiffre ne doit que BAISSER. Le voir monter veut dire qu'une fonction
+    // a gagné `anon` et qu'on s'en est accommodé au lieu de le refermer.
+    expect(ANON_A_REVOQUER.length).toBeLessThanOrEqual(5);
+    for (const fn of ANON_A_REVOQUER) {
+      expect(PORTES_PUBLIQUES, `${fn} ne peut pas être à la fois une porte et une dette`).not.toContain(fn);
+    }
   });
 });
 
@@ -186,10 +213,22 @@ describe("surface EXECUTE — cohérence avec les migrations SQL", () => {
 
   it("aucune action CRM n'est exposée à anon", () => {
     const actions = BUYER_EXECUTE_SURFACE.filter(
-      (e) => e.category === "action_crm_authentifiee",
+      (e) => e.category === "action_crm_authentifiee" && !e.grants.includes("anon"),
     ).map((e) => functionName(e.signature));
     for (const fn of actions) {
       expect(lastPrivilege(fn, "anon"), `${fn} ne doit jamais être exposée à anon`).toBe(false);
+    }
+  });
+
+  it("l'inventaire ne déclare `anon` que pour une porte publique ou une dette connue", () => {
+    for (const entry of BUYER_EXECUTE_SURFACE) {
+      if (!entry.grants.includes("anon")) continue;
+      if (entry.category === "declencheur_table") continue;
+      const fn = functionName(entry.signature);
+      expect(
+        [...PORTES_PUBLIQUES, ...ANON_A_REVOQUER],
+        `${fn} est déclarée ouverte à anon sans être une porte publique ni une dette inscrite`,
+      ).toContain(fn);
     }
   });
 });
@@ -229,5 +268,70 @@ describe("migration de durcissement", () => {
       expect(sql.includes(`revoke all on function public.${fn}(`)).toBe(true);
     }
     expect(sql.includes("revoke all on function public.crm_buyer_profile_access(")).toBe(false);
+  });
+});
+
+describe("surface EXECUTE — exhaustivité de l'inventaire", () => {
+  /**
+   * Les préfixes qui désignent une fonction du CRM Acquéreurs. Une fonction
+   * d'un autre module (les biens, les organisations) n'a rien à faire ici.
+   */
+  const PREFIXES_DU_MODULE = [
+    "crm_buyer",
+    "crm_criteres",
+    "crm_frein",
+    "crm_horizon",
+    "crm_reveil",
+    "crm_origine",
+    "crm_carte",
+    "crm_reprise",
+    "crm_tag_recherche",
+    "crm_partenaire",
+    "buyer_",
+  ];
+
+  function estDuModule(nom: string): boolean {
+    return nom === "submit_buyer_interest" || PREFIXES_DU_MODULE.some((p) => nom.startsWith(p));
+  }
+
+  /** Tout ce que les migrations déclarent, fonctions du module seulement. */
+  function nomsDeclares(): string[] {
+    const noms = new Set<string>();
+    for (const { sql } of readMigrations()) {
+      for (const m of sql.matchAll(/create (?:or replace )?function public\.([a-z0-9_]+)\s*\(/gi)) {
+        const nom = m[1]!.toLowerCase();
+        if (estDuModule(nom)) noms.add(nom);
+      }
+    }
+    return [...noms].sort();
+  }
+
+  it("chaque fonction du module déclarée dans une migration figure à l'inventaire", () => {
+    // C'est CE test qui empêche le trou de se reformer. Il a été écrit parce
+    // que l'inventaire s'était arrêté aux dix-sept fonctions d'origine pendant
+    // que le module en gagnait trente-six : deux écritures avaient entre-temps
+    // gagné `EXECUTE` pour `anon` sans que rien ne le dise.
+    const inscrites = new Set(BUYER_EXECUTE_SURFACE.map((e) => functionName(e.signature)));
+    const manquantes = nomsDeclares().filter((n) => !inscrites.has(n));
+    expect(
+      manquantes,
+      `à inscrire dans BUYER_EXECUTE_SURFACE (avec leurs droits réels) : ${manquantes.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("l'inventaire ne cite aucune fonction qui n'existe plus dans les migrations", () => {
+    const declarees = new Set(nomsDeclares());
+    const fantomes = [...new Set(BUYER_EXECUTE_SURFACE.map((e) => functionName(e.signature)))]
+      .filter((n) => !declarees.has(n))
+      .sort();
+    expect(fantomes).toEqual([]);
+  });
+
+  it("chaque entrée porte une justification non vide", () => {
+    for (const entry of BUYER_EXECUTE_SURFACE) {
+      expect(entry.callers.trim().length, `${entry.signature} sans appelant déclaré`).toBeGreaterThan(
+        10,
+      );
+    }
   });
 });

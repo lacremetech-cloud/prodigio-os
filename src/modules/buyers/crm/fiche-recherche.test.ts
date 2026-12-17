@@ -123,11 +123,24 @@ describe("les vocabulaires, écrits une seule fois", () => {
     ).not.toMatch(/'[a-z_]+'/);
   });
 
-  it("les origines, les usages, le neuf, les sources de budget, les canaux et les familles sont contraints en base", () => {
-    const sql = toutLeSql();
+  it("la liste des origines est LUE par la contrainte, et non recopiée", () => {
+    /* Elle était en dur ici, comme la liste des champs l'était avant elle.
+       `appel_assiste`, la cinquième origine, a fait pencher la balance : deux
+       copies d'une même liste finissent toujours par diverger, et la première
+       divergence a failli faire échouer l'enregistrement du frein. */
+    const contrainte = contrainteSql("buyer_criteria_sources_origine_check");
+    expect(contrainte, "contrainte des origines introuvable").not.toBe("");
+    expect(contrainte).toContain("crm_criteres_origines()");
+    expect(contrainte, "une liste d'origines en dur est réapparue").not.toMatch(/'[a-z_]+'/);
+    /* La fonction, elle, porte bien les cinq valeurs du code. */
+    const fonction = corpsSql("crm_criteres_origines");
     for (const origine of ORIGINES) {
-      expect(contrainteSql("buyer_criteria_sources_origine_check")).toContain(`'${origine}'`);
+      expect(fonction, `origine « ${origine} » absente de la base`).toContain(`'${origine}'`);
     }
+  });
+
+  it("les usages, le neuf, les sources de budget, les canaux et les familles sont contraints en base", () => {
+    const sql = toutLeSql();
     for (const usage of USAGES) {
       expect(contrainteSql("buyer_search_criteria_project_nature_check")).toContain(`'${usage}'`);
     }
@@ -247,9 +260,23 @@ describe("ce sur quoi on peut s’appuyer pour proposer un bien", () => {
   it("la base interdit qu’une valeur déduite se dise validée", () => {
     const contrainte = contrainteSql("buyer_criteria_sources_deduit_non_valide");
     expect(contrainte, "la contrainte manque").not.toBe("");
-    expect(contrainte).toContain("'bien_clique'");
-    expect(contrainte).toContain("'ia'");
+    /* La règle est écrite une seule fois, dans `crm_origine_se_valide()`, que
+       lisent la contrainte ET la fonction d'enregistrement. Avant, cette
+       dernière testait « = 'ia' » tandis que la contrainte refusait aussi
+       `bien_clique` : un appel avec cette origine serait tombé sur une
+       violation de contrainte au lieu d'une erreur métier lisible. */
+    expect(contrainte).toContain("crm_origine_se_valide(origine)");
     expect(contrainte).toContain("valide_le is null");
+    const regle = corpsSql("crm_origine_se_valide");
+    expect(regle).toContain("'bien_clique'");
+    expect(regle).toContain("'ia'");
+  });
+
+  it("« appel assisté » est une origine sur laquelle on peut s’appuyer", () => {
+    /* La valeur a été proposée par le modèle depuis la note, puis cochée par
+       un commercial qui a relu la citation : elle vaut ce qu'il aurait tapé. */
+    expect(origineFiable("appel_assiste")).toBe(true);
+    expect(corpsSql("crm_origine_se_valide")).not.toContain("appel_assiste");
   });
 
   it("dit ce qui manque pour oser une proposition", () => {

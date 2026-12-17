@@ -20,6 +20,11 @@ import {
 import { loadBuyerList, toInboxRow, type BuyerInboxRow } from "./queries";
 import { evaluateBuyerMove } from "./pipeline";
 import { mettreEnFormeLaNote } from "./resume-ia";
+import { lireLaNotePourLaFiche } from "./extraction-fiche.server";
+import {
+  propositionsDepuisExtrait,
+  type Proposition,
+} from "./extraction-fiche";
 import { LONGUEUR_MAX_MATIERE } from "./gabarit-note";
 import {
   conversionInscriptionTerminee,
@@ -36,6 +41,8 @@ import {
   FINANCEMENTS,
   HORIZON_TRANCHES,
   LONGUEURS_MAX,
+  ficheDepuisLigne,
+  provenancesDepuisLignes,
   NEUF_OU_ANCIEN,
   USAGES,
 } from "./fiche-recherche";
@@ -1263,6 +1270,133 @@ export async function structurerNoteAction(
   return { ok: true, note: resultat.note, tronquee: resultat.tronquee };
 }
 
+
+/* ---------------------------------------------------------------------------
+   LIRE LA NOTE ET PROPOSER LA FICHE DE RECHERCHE
+
+   Le défaut que ça corrige tient en un chiffre : la fiche de recherche a été
+   livrée hier, et sur 1 721 lignes il y a 0 chambre, 0 surface, 0 critère et
+   1 budget chiffré. Non parce que les commerciaux s'en moquent, mais parce que
+   l'outil demandait DEUX FOIS le même travail — écrire la note, puis retaper
+   dans cinq blocs de formulaire ce qu'on venait d'y écrire en toutes lettres.
+
+   Cette action fait le second travail et n'écrit RIEN. Elle rend des
+   propositions, chacune avec le passage de la note qui la justifie ; c'est le
+   commercial qui décoche ce qui est faux et qui enregistre, par
+   `enregistrerFicheRechercheAction` et l'origine `appel_assiste`.
+
+   TROIS GARDES, dans cet ordre :
+     • le dossier est lu sous RLS AVANT d'envoyer quoi que ce soit au modèle —
+       une action qui ne touche pas la base filtre comme celles qui y touchent ;
+     • la liste des critères permis vient de la BASE, pas du navigateur : c'est
+       elle qui borne ce que le modèle a le droit de proposer ;
+     • la comparaison avec l'existant se fait ICI, où la fiche et ses
+       provenances sont lues, et non dans le navigateur.
+   --------------------------------------------------------------------------- */
+const propositionFicheSchema = z.object({
+  buyerProfileId: uuid,
+  /* Vide = on lit la dernière note du dossier. C'est le cas courant : le
+     commercial vient de l'enregistrer, il n'a pas à la recoller. */
+  brut: z.string().max(LONGUEUR_MAX_MATIERE).optional(),
+});
+
+export async function proposerFicheDepuisNoteAction(input: unknown): Promise<
+  ActionResult & {
+    propositions?: Proposition[];
+    /** Ce qui a été lu, pour que le commercial sache sur quoi il valide. */
+    noteLue?: { quand: string; apercu: string } | null;
+    tronquee?: boolean;
+  }
+> {
+  await requireCrmSession();
+  const parsed = propositionFicheSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
+  }
+  const d = parsed.data;
+
+  const supabase = await createSupabaseServerClient();
+  const { data: dossier, error: erreurAcces } = await supabase
+    .from("buyer_profiles")
+    .select("id")
+    .eq("id", d.buyerProfileId)
+    .maybeSingle();
+  if (erreurAcces) return { ok: false, error: humanize(erreurAcces.code, erreurAcces.message) };
+  if (!dossier) return { ok: false, error: "Dossier introuvable." };
+
+  const [criteres, provenances, tags, derniere] = await Promise.all([
+    supabase
+      .from("buyer_search_criteria")
+      .select("*")
+      .eq("buyer_profile_id", d.buyerProfileId)
+      .maybeSingle(),
+    supabase.from("buyer_criteria_sources").select("*").eq("buyer_profile_id", d.buyerProfileId),
+    supabase.from("search_tags").select("slug").eq("actif", true),
+    /* La dernière trace écrite, quel que soit son type : une note libre comme
+       un compte rendu d'appel. On ne prend que celles qui ont un corps — une
+       sonnerie dans le vide n'apprend rien sur ce que la personne cherche. */
+    supabase
+      .from("activities")
+      .select("occurred_at, body")
+      .eq("buyer_profile_id", d.buyerProfileId)
+      .not("body", "is", null)
+      .order("occurred_at", { ascending: false })
+      .limit(1),
+  ]);
+
+  const noteDuDossier = (derniere.data ?? [])[0] ?? null;
+  const matiere = (d.brut ?? "").trim() || (noteDuDossier?.body ?? "").trim();
+  if (!matiere) {
+    return {
+      ok: false,
+      error:
+        "Aucune note à lire sur ce dossier. Collez le compte rendu de l’appel, ou enregistrez-le d’abord.",
+    };
+  }
+
+  const criteresConnus = (tags.data ?? []).map((t) => t.slug);
+  const lu = await lireLaNotePourLaFiche(matiere, criteresConnus);
+  if (!lu.ok) {
+    const messages: Record<typeof lu.motif, string> = {
+      non_configure: "La lecture par IA n’est pas configurée.",
+      vide: "Rien à lire.",
+      indisponible: "La lecture n’a pas abouti. Réessayez, ou renseignez la fiche à la main.",
+      refus: "La lecture a été refusée pour ce texte. Renseignez la fiche à la main.",
+      illisible: "La réponse n’était pas exploitable. Réessayez.",
+    };
+    return { ok: false, error: messages[lu.motif] };
+  }
+
+  const propositions = propositionsDepuisExtrait(
+    lu.extrait,
+    ficheDepuisLigne(criteres.data),
+    provenancesDepuisLignes(provenances.data),
+    { criteresConnus },
+  );
+  if (propositions.length === 0) {
+    return {
+      ok: false,
+      error:
+        "Rien d’exploitable dans cette note : aucune valeur n’y est dite assez clairement pour être proposée.",
+    };
+  }
+
+  return {
+    ok: true,
+    propositions,
+    noteLue:
+      d.brut && d.brut.trim()
+        ? null
+        : noteDuDossier
+          ? {
+              quand: noteDuDossier.occurred_at,
+              apercu: (noteDuDossier.body ?? "").trim().slice(0, 160),
+            }
+          : null,
+    tronquee: lu.tronquee,
+  };
+}
+
 /* ---------------------------------------------------------------------------
    CHARGER UN DOSSIER, A L'OUVERTURE DU PANNEAU
 
@@ -1390,8 +1524,15 @@ const ficheSchema = z.object({
    * par l'IA ». Ces deux provenances-là s'écrivent en base (reprise,
    * extraction), et la contrainte `buyer_criteria_sources_deduit_non_valide`
    * leur interdit de se dire validées.
+   *
+   * `appel_assiste` est la troisième valeur acceptée depuis l'écran, et elle
+   * dit la vérité sur un geste précis : la personne l'a dit au téléphone, le
+   * commercial l'a relu dans une proposition et coché. Ce n'est pas `ia` —
+   * un humain a validé — ni `appel` tout court, qui effacerait le fait que la
+   * valeur a été proposée plutôt que tapée champ par champ. Le jour où
+   * quelqu'un conteste un budget, la distinction change le diagnostic.
    */
-  origine: z.enum(["appel", "formulaire"]).default("appel"),
+  origine: z.enum(["appel", "formulaire", "appel_assiste"]).default("appel"),
 });
 
 export async function enregistrerFicheRechercheAction(input: unknown): Promise<ActionResult> {

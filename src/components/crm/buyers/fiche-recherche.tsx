@@ -37,6 +37,7 @@ import {
    demande le compte, et il n’existe qu’une seule liste. */
 import { FREINS } from "@/modules/buyers/crm/vocabulaire";
 import { FieldError, Saved, parseNumber, useAction } from "@/components/crm/property/shared";
+import { FicheDepuisNote } from "./fiche-depuis-note";
 import { formatDate } from "@/modules/crm/format";
 
 /**
@@ -274,12 +275,15 @@ export function FicheDeRecherche({
   provenances,
   criteresDisponibles,
   modifiable,
+  lectureIaDisponible = false,
 }: {
   buyerProfileId: string;
   ligne: LigneCriteres | null;
   provenances: readonly LigneProvenance[];
   criteresDisponibles: { slug: string; label: string; famille: string }[];
   modifiable: boolean;
+  /** Faux si la clé d'API manque : le bloc de lecture ne s'affiche pas. */
+  lectureIaDisponible?: boolean;
 }) {
   const fiche = ficheDepuisLigne(ligne);
   const prov = provenancesDepuisLignes(provenances);
@@ -287,6 +291,13 @@ export function FicheDeRecherche({
 
   return (
     <div className="flex flex-col gap-3">
+      {/* EN TÊTE, ET PAS EN BAS. C'est le geste qui remplit la fiche ; le
+          mettre après cinq blocs de formulaire reviendrait à le réserver à
+          ceux qui ont déjà fait le travail à la main. */}
+      {modifiable ? (
+        <FicheDepuisNote buyerProfileId={buyerProfileId} disponible={lectureIaDisponible} />
+      ) : null}
+
       {manque.length > 0 ? (
         <p className="rounded-[10px] border border-[var(--crm-line)] bg-[var(--crm-panel-2)] px-3 py-2 text-[12.5px] text-[var(--crm-text)]">
           Au prochain appel, il reste à demander : <strong>{manque.join(", ")}</strong>.

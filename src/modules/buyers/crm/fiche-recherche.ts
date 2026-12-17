@@ -141,13 +141,14 @@ export function echeanceReveil(
  * D'où vient une valeur. L'ordre n'est pas alphabétique : il va du moins au
  * plus fiable, et c'est cet ordre qui est lu à l'écran.
  */
-export const ORIGINES = ["bien_clique", "formulaire", "appel", "ia"] as const;
+export const ORIGINES = ["bien_clique", "formulaire", "appel", "appel_assiste", "ia"] as const;
 export type Origine = (typeof ORIGINES)[number];
 
 export const ORIGINE_LABELS: Record<Origine, string> = {
   bien_clique: "Déduit du bien cliqué",
   formulaire: "Dit au formulaire",
   appel: "Dit au téléphone",
+  appel_assiste: "Dit au téléphone, saisi avec l’aide de l’IA",
   ia: "Proposé par l’IA",
 };
 
@@ -160,11 +161,19 @@ export const ORIGINE_LABELS: Record<Origine, string> = {
  * chercher à Font-Romeu), et une proposition d'IA n'est pas un fait tant
  * qu'un humain ne l'a pas reprise.
  *
+ * `appel_assiste` compte comme `appel`, et c'est tout l'objet de cette
+ * cinquième origine : la valeur a été PROPOSÉE par le modèle depuis la note,
+ * puis cochée par un commercial qui a relu la citation. Ce qu'il a validé vaut
+ * ce qu'il aurait tapé ; ce qui reste tracé, c'est qu'il l'a validé plutôt que
+ * saisi — utile le jour où quelqu'un conteste un chiffre.
+ *
  * La base pose la même règle : une provenance « bien cliqué » ou « IA » ne
- * peut pas porter de validation (contrainte `buyer_criteria_sources_deduit_non_valide`).
+ * peut pas porter de validation (contrainte `buyer_criteria_sources_deduit_non_valide`),
+ * et `crm_origine_se_valide()` est ce que lisent la contrainte ET la fonction
+ * d'enregistrement.
  */
 export function origineFiable(origine: string | null | undefined): boolean {
-  return origine === "formulaire" || origine === "appel";
+  return origine === "formulaire" || origine === "appel" || origine === "appel_assiste";
 }
 
 /** Les groupes de champs, qui sont exactement les blocs de l'écran. */

@@ -48,7 +48,11 @@ export type ResumeIaResultat =
  * connexion TLS pour rien.
  */
 let client: Anthropic | null = null;
-function clientAnthropic(cle: string): Anthropic {
+/* Exporté pour que l'extraction de la fiche de recherche partage CE client :
+   deux singletons, ce serait deux connexions TLS et deux endroits où changer
+   la clé le jour d'une rotation. Seul l'export a été ajouté ici, rien d'autre
+   n'a bougé dans ce module qui tourne en production. */
+export function clientAnthropic(cle: string): Anthropic {
   if (!client) client = new Anthropic({ apiKey: cle });
   return client;
 }

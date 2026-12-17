@@ -431,6 +431,7 @@ export default async function BuyerProfilePage({
             famille: t.famille,
           }))}
           modifiable={canOperateBuyers && !isClosed}
+          lectureIaDisponible={estResumeIaConfigure()}
         />
       </section>
 

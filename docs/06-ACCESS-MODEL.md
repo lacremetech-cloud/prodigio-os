@@ -424,3 +424,29 @@ Décision du 12/11/2026. Détail : [33-PILOTAGE-PUB.md](33-PILOTAGE-PUB.md).
   contact (vérifié par test) et n'écrit rien. `EXECUTE` refusé à `public` et
   `anon`. `crm_freins()` et `crm_frein_depuis_motif()` suivent la même règle ;
   `crm_reprise_freins(boolean)`, qui écrit, est réservée au `service_role`.
+
+- **Lire une note d'appel ne donne aucun droit (acquéreurs, étape 4)** :
+  `proposerFicheDepuisNoteAction` **n'écrit rien**, et c'est vérifié par un
+  test. Elle lit le dossier **sous RLS, avant** tout appel au modèle : un
+  commercial qui n'a pas accès au dossier n'obtient pas de proposition, et la
+  note ne quitte jamais le périmètre de celui qui la voit déjà. L'écriture
+  passe par l'action d'enregistrement existante, déclenchée par un clic humain,
+  avec l'origine `appel_assiste`. Aucune note n'est journalisée : on consigne la
+  cause d'une erreur, jamais la matière.
+
+- **La liste des origines et la règle de validation sont des fonctions**, pas
+  des copies : `crm_criteres_origines()` et `crm_origine_se_valide(text)` sont
+  lues par les deux contraintes de `buyer_criteria_sources`. `EXECUTE` refusé à
+  `public` et `anon`, accordé à `authenticated` et `service_role`.
+
+- **L'inventaire de la surface EXECUTE est exhaustif, et vérifié comme tel**
+  (`src/modules/buyers/crm/execute-surface.ts`). Les cinquante-cinq signatures
+  du module y figurent, chacune avec sa catégorie, ses droits et ses appelants ;
+  un test relit chaque `create function` des migrations et refuse qu'une
+  fonction du module manque. Il a été ajouté après avoir constaté que
+  l'inventaire s'était arrêté aux dix-sept fonctions d'origine pendant que le
+  module en gagnait trente-six. Deux écritures (`crm_buyer_create_task` à six
+  paramètres, `crm_buyer_update_task`) restent exécutables par `anon` par
+  héritage d'un changement de signature : la dette est inscrite dans
+  `ANON_A_REVOQUER`, une liste faite pour rétrécir, et dans
+  [05-OPEN-QUESTIONS.md](05-OPEN-QUESTIONS.md).
